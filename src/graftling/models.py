@@ -20,6 +20,7 @@ import tempfile
 from typing import Any, Callable, Iterable, Mapping
 
 from graftling.child_env import child_environment, is_credential_name
+from graftling.config import HOST_ONLY_REFUSAL, is_host_only_runtime
 from graftling.links import require_symbolic_links
 
 
@@ -88,6 +89,8 @@ def discover_models(connection: Mapping[str, Any]) -> dict:
     [{'id': 'gpt-5', 'alias': 'gpt-5', 'provider': 'openai', 'supported_efforts': None}]
     """
     runtime = connection.get('runtime')
+    if is_host_only_runtime(runtime):
+        raise ValueError(HOST_ONLY_REFUSAL)
     if runtime not in RUNTIMES:
         raise ValueError('Choose claude, codex, pi or dsh.')
 

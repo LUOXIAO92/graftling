@@ -13,6 +13,38 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## Unreleased
+
+The version number is unchanged until the release (660).
+
+### Added
+
+- Google Antigravity as an independent host (657): `python -m graftling.antigravity.host
+  configuration --project <dir> [--write]` generates the workspace plugin
+  `<project>/.agents/plugins/graftling/` (`plugin.json`, `mcp_config.json`, `hooks.json`)
+  and `antigravity-host.json`; `serve --config <file>` is the plugin's MCP server and
+  `python -m graftling.antigravity.hook` its hook command. Each call is associated with the
+  conversation whose `PreToolUse` hook prepared it, from a hook run by the same live
+  Antigravity process that started the server; a call without one, a hook outside that
+  process or from a model's tool call, an Antigravity subagent and a managed child starting
+  the host are refused. Notices use `wait`, `status` and `main_notices`, with no sidecar.
+  New package `graftling.antigravity` (`AntigravityCalls`, `verify_hook_caller`,
+  `antigravity_plugin`, `tool_target`). Shown only with stand-in processes: no Antigravity
+  has run with it (`docs/install/antigravity.md`; PUBLIC_API 1.8).
+
+### Changed
+
+- `antigravity` is never a child Runtime (657): `create`, `models`, `AgentControl`'s
+  drivers, `config.yml` connections and presets, the Claude Code and Codex hosts'
+  `runtimes` and the Pi and DSH host configurations refuse it (`unsupported-runtime`, or
+  `invalid-config` from configuration) before anything is created or started, saying
+  Antigravity is supported only as an interactive host. Before, `create` and `models`
+  failed with `unsupported-runtime` and configuration with `invalid-config` as for any
+  unknown Runtime, with another message.
+- No child Runtime, child MCP server or Codex tool shell receives an `ANTIGRAVITY_*`
+  variable: `child_environment` removes them and `CODEX_SHELL_EXCLUDE` ends with
+  `ANTIGRAVITY_*` (657; PUBLIC_API 3.1).
+
 ## 0.11.0 (compatible; minor release by the user's decision of 2026-11-28)
 
 Native Windows support, in two rounds (632-651). Claude Code, Codex, Pi and DSH work

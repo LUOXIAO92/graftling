@@ -196,6 +196,9 @@ notes (`install/`) are public with their documented flags:
 - The DSH host: the `GRAFTLING_DSH_CONFIG` variable naming that file and its
   keys (1.7). The agents DSH plugin starts `python -I -m graftling.dsh.host
   --config <file>` itself; its pipe protocol with the plugin is private.
+- The Google Antigravity host (657, unreleased): `python -m graftling.antigravity.host
+  configuration --project <dir> [--write]`, `... serve --config <file>` and the hook
+  command `python -m graftling.antigravity.hook`, with the files and keys of 1.8.
 - 0.8.0 (577): the `GRAFTLING_DATA_ROOT` variable, an absolute directory,
   is the data root of every host that has no setting of its own, in place of
   `<project>/.agents-control`; it is created when missing (with its parents),
@@ -207,7 +210,10 @@ notes (`install/`) are public with their documented flags:
   `<project>/.agents-control`; Codex, `--directory`, the variable, then
   `<Session cwd>/.agents-control`; Pi, `--agents-config`, the variable, then
   `<Session cwd>/.agents-control` (1.6); DSH, `GRAFTLING_DSH_CONFIG`, the
-  variable, then `<Session cwd>/.agents-control` (1.7). It chooses only the
+  variable, then `<Session cwd>/.agents-control` (1.7); Antigravity (657), `serve
+  --config <file>`, whose file `configuration --write` writes into the variable's
+  directory when it is set (that directory is then also `root` and holds the channel)
+  and else into `<project>/.agents-control` (1.8). It chooses only the
   directory; per-Runtime settings stay in each host's own file. It is not a
   channel variable: children inherit it (3.1). Every host stays a child when
   `GRAFTLING_CONNECTION` is present, whatever the variable says; the
@@ -604,6 +610,7 @@ with its own `__all__`:
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
+| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (657, unreleased; 1.8) |
 | `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `import_native`, `import_sqlite`, `verify_sqlite` |
 
 Session reading (since 466), the parts of `session_read` (1.2) for a host or a
@@ -1157,6 +1164,97 @@ the host's calls, a DSH child's turn, its stop, and the service ending within
 
 **Notices, delivery conditions and shutdown** are section 4.
 
+### 1.8 Google Antigravity host (657, unreleased)
+
+Google Antigravity (the `agy` CLI, the 2.0 desktop app and the IDE) is a host only:
+graftling never starts it, as a child or otherwise (section 2). This host is shown by
+stand-in tests only; no Antigravity has run with it (`docs/install/antigravity.md`
+lists the documented facts a real session must confirm).
+
+**Files.** `python -m graftling.antigravity.host configuration --project <dir>`
+prints, and with `--write` writes, these files; without `--write` nothing is written
+or created:
+
+- `<project>/.agents/plugins/graftling/plugin.json` (`name`, `description`),
+  `mcp_config.json` (server key `graftling`: `command` and `args` start `-P -m
+  graftling.antigravity.host serve --config <host configuration>`, `cwd` the project,
+  on Windows from a venv also `env` as for the Claude Code host's `.mcp.json`, and
+  `tools.subagents.eager: true`) and `hooks.json` (hook group `graftling` with
+  `SessionStart`, `PreToolUse`, `PostToolUse` and `Stop`, each running the hook
+  command with the event name added).
+- The host configuration `antigravity-host.json` in `GRAFTLING_DATA_ROOT` when that is
+  set (then `root` and `channel_file` are always that directory's), else in
+  `<project>/.agents-control`. Its keys, all public: `root`, `cwd`, `channel_file`,
+  `settings` (the Claude children's, as the Claude Code host's) and the optional
+  `runtimes` (as the Claude Code host's: `codex`, `dsh`, `pi`). A re-run updates only
+  the values above and keeps every other key at any depth, `root`, `channel_file`,
+  `settings` and `runtimes` included, as `write_adoption` (1.4) merges; an existing
+  file that does not parse or hold an object raises `ValueError` naming it, and
+  nothing is written. A relative `GRAFTLING_DATA_ROOT` is refused naming it.
+
+**The model's tool.** Antigravity names a plugin's server `<plugin>_<server>`, so the
+model sees `mcp_graftling_graftling_subagents`, or calls `call_mcp_tool` with
+`ServerName` `graftling_graftling` and `ToolName` `subagents`.
+`tool_target(tool_call, plugin, server, tools=("subagents",))` returns `(tool,
+arguments)` for a hook's `toolCall` that calls one of `tools` on that server in either
+form, with either server name (`<plugin>_<server>` or `<server>`), and `None` for
+anything else, a same-named tool of another server included.
+
+**Serving.** `serve --config <file>` refuses, answering every call with the reason and
+writing it to `host.log` beside the configuration (as the Claude Code host's
+`serve_refusal`), when: its environment has `GRAFTLING_CONNECTION`,
+`GRAPHTRAJ_CLI_CONNECTION`, an installed consumer's `connection` variable (1.4) or the
+member run marker, or an `ANTIGRAVITY_SOURCE_METADATA` whose JSON object has a
+non-empty `tool` (`authority-denied`); it has no live parent (`authority-denied`); the
+configuration is invalid; its working directory is not `cwd`; another live host owns
+`channel_file` (`host-busy`); or a `runtimes` entry or a connection is refused (each
+with its own code). It records its parent, then removes every `ANTIGRAVITY_*` variable
+from its own environment, so nothing it starts inherits one. No front-end executable
+is checked.
+
+**The hook command.** `python -m graftling.antigravity.hook --config <host
+configuration> [--plugin <name>] [--server <key>] [--tool <name>]... <event>`
+(defaults `graftling`, `graftling`, and only `subagents`) reads one Antigravity hook
+event on stdin and always exits 0 with one JSON object on stdout: for `PreToolUse` of
+an associated tool, `{"decision": "allow"}` when the host accepted the association,
+otherwise `{"decision": "deny", "reason": ...}`; for any other tool
+`{"decision": "allow"}`; for `PostToolUse`, `SessionStart` and `Stop` `{}`. `allow`
+leaves the user's own approval rules in force; it never answers `auto_approve`. A
+package with its own Antigravity host (GraphTraj) runs it with its own configuration,
+which must hold `channel_file` and `cwd`, and its own plugin, server and tools.
+
+**Association.** `AntigravityCalls(make_call, cwd, tools=(), plugin="graftling")` is
+`graftling.claude.NativeCalls` (1.4) receiving the hook's operations on the host's
+channel instead of the Claude plugin's: `prepare` at `PreToolUse` with the event's
+`conversationId` as the Session (a canonical UUID), `end` at `PostToolUse`, and
+`start`/`stop` at `SessionStart`/`Stop`, which drop that conversation's unconsumed
+associations. A `prepare` whose event has a `rootConversationId` other than its
+`conversationId`, or a non-empty `parentConversationId`, is an Antigravity subagent's
+and is refused with `authority-denied` saying the host serves only the top-level
+conversation. Before any hook has reached the host, `call` fails with
+`authority-denied` naming workspace trust (`trustedWorkspaces`) and the plugin's
+enablement, written once to stderr (`host.log`). The cwd used is the event's `cwd` when
+present, else the first of its `workspacePaths` inside the project.
+
+**Who may call the channel.** `verify_hook_caller(pid, parent, started)` accepts the
+hook's process only when `parent` (the server's parent at start) is alive and was not
+created after `started`, the caller descends from `parent`, the caller does not descend
+from the server itself (a child Agent or its tool), and, on macOS and Linux, neither the
+caller nor an ancestor below `parent` whose environment can be read has a managed
+child's variable or a tool call's `ANTIGRAVITY_SOURCE_METADATA` as above; otherwise
+`authority-denied`. An unreadable environment (an Apple platform binary, every process
+on Windows) is not judged; the hook command refuses its own such environment on every
+platform. The server also refuses once its parent has changed.
+
+**Notices** are the Claude Code host's next-result delivery (section 4): the host runs
+`AgentControl(..., request_notices=True, hold_notices=True)`; `wait` and `status`
+consume what they show; anything else comes once at the top level of the next
+successful `subagents` result as `main_notices`, and goes back to pending through
+`on_discard` when that call is cancelled or its client is gone. No sidecar is declared
+and nothing calls `agentapi`. **Shutdown** is the Claude Code host's: on input end,
+SIGINT or SIGTERM, `stop_owned` and `exit_if_owned_unconfirmed` within 10 seconds, the
+ends kept `held`, and the lines in `host.log`.
+
 ## 2. Creating a child: Runtime, preset, model, reasoning effort
 
 `create` takes `runtime` (required), `instruction` (required), optional
@@ -1170,6 +1268,14 @@ replaced by another one.
 
 1. `runtime` must have a driver in this host, else `unsupported-runtime`.
    `runtime` is always given, also with a preset.
+   **Antigravity is never a child (657).** `antigravity`, in any letter case, is
+   refused with `unsupported-runtime` before anything is selected, created or started,
+   in `create` and `models`; `AgentControl` refuses a driver registered under it
+   (`unsupported-runtime`); a `config.yml` connection or preset naming it is
+   `invalid-config`; the Claude Code, Codex and Antigravity hosts refuse it in
+   `runtimes` with `unsupported-runtime`, and the Pi and DSH host configurations refuse
+   it as a key; `discover_models` raises `ValueError`. Each message says Antigravity is
+   supported only as an interactive host. No variable, option or setting changes this.
 2. `preset` must be declared, else `invalid-preset`. Its Runtime (its own
    `runtime`, or its connection's) must equal `runtime`, else
    `invalid-preset`.
@@ -1518,7 +1624,7 @@ backfill_history: false             # boolean, default false
 pass_env: [GH_TOKEN]                # optional: the same for a child with no connection (3.1)
 connections:                        # optional
   work-claude:                      # name: any non-empty string
-    runtime: claude                 # required: claude, codex, pi or dsh
+    runtime: claude                 # required: claude, codex, pi or dsh (never antigravity, section 2)
     home: /abs/native/home          # optional native home (absolute; ~ expanded)
     provider: anthropic             # optional native provider
     base_url: https://host/v1       # optional, http(s) without credentials, query or fragment
@@ -1586,6 +1692,15 @@ removed; the child's own keys added; the declared names added; then the reviewer
 removed, unless the connection names it as its own `api_key_env`. So declaring a
 reviewer's key in `pass_env` does not hand it over. A name the host does not have stays
 absent. Ordinary variables such as `PATH` and `HOME` are unchanged.
+
+**Antigravity's variables (657).** Every name starting with `ANTIGRAVITY_` (ignoring case),
+which Antigravity sets in the processes it starts (its local language server's address and
+CSRF token, its `agentapi`, its conversation and tool-call metadata), is removed last,
+whatever `api_key_env` or `pass_env` names, so no child Runtime or child MCP server can reach
+back into Antigravity. `CODEX_SHELL_EXCLUDE` ends with `ANTIGRAVITY_*`, so no Codex child's
+tool shell receives one either. The Antigravity host also removes them from its own
+environment at start (1.8), so nothing it starts, a `command` reviewer included, inherits
+one.
 
 This is not a review rule: nothing forbids or detects a model reading its environment.
 It only does not hand a child keys unrelated to its connection.

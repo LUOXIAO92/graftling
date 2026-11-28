@@ -20,7 +20,7 @@ from graftling.discovery import handle_request
 from graftling.locks import exclusive
 from graftling.process import process_ancestors, process_executable
 from graftling.calls import on_discard, stop_requested
-from graftling.config import data_root_override
+from graftling.config import data_root_override, refuse_host_only_runtime
 from graftling.mcp import serve, serve_concurrent, respond, tool_documents, result_response, error_response
 from graftling.notices import notice_id, notice_text
 from graftling.shutdown import exit_if_owned_unconfirmed, stop_owned
@@ -290,6 +290,8 @@ def runtime_drivers(cwd: Path, settings: dict, runtimes: object, root: Path) -> 
     """Return the host's own Claude driver plus one driver per ``runtimes`` entry."""
     if not isinstance(runtimes, dict) or not all(isinstance(entry, dict) for entry in runtimes.values()):
         raise AgentsError('invalid-config', 'runtimes must map each Runtime name to its driver settings object.')
+    for name in runtimes:
+        refuse_host_only_runtime(name)
     drivers = {'claude': ClaudeDriver(cwd, settings)}
     for name, entry in runtimes.items():
         if name == 'claude':

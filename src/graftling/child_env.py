@@ -28,11 +28,23 @@ _NOT_CREDENTIAL = re.compile(r'GIT_CONFIG_KEY_[0-9]+')
 # `_`. `*KEY_<digit>*` is left out because it would also match GIT_CONFIG_KEY_<n>, whose
 # removal breaks Git; so a dotfile's `MY_KEY_2` is not excluded (PUBLIC_API section 3.1).
 _MARKERS = ('KEY', 'TOKEN', 'SECRET', 'SECRETS', 'PASSWORD', 'CREDENTIAL', 'CREDENTIALS')
+
+# Google Antigravity's own variables in the processes it starts (657): its local language
+# server's address and CSRF token, its agentapi, its conversation and tool-call metadata. No
+# child, tool shell or child MCP server receives one, so none can reach back into Antigravity.
+ANTIGRAVITY_PREFIX = 'ANTIGRAVITY_'
+
 CODEX_SHELL_EXCLUDE = (
     *('*' + marker for marker in _MARKERS),
     *('*' + marker + '_*' for marker in _MARKERS if marker != 'KEY'),
     *('*KEY_' + first + '*' for first in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ_'),
+    ANTIGRAVITY_PREFIX + '*',
 )
+
+
+def is_antigravity_name(name: str) -> bool:
+    """Return whether ``name`` is one of Antigravity's own variables (``ANTIGRAVITY_*``, any case)."""
+    return name.upper().startswith(ANTIGRAVITY_PREFIX)
 
 
 @cache
@@ -119,7 +131,8 @@ def child_environment(
         In order: ``parent`` without credential-class names; the child's own keys;
         the declared names; then the reviewer's key is removed, unless the connection
         itself names it. Declaring the reviewer's key therefore does not hand it over.
-        A name absent from ``parent`` stays absent.
+        A name absent from ``parent`` stays absent. Antigravity's ``ANTIGRAVITY_*``
+        variables are always removed, declared or not (657).
 
     Examples
     --------
@@ -138,4 +151,6 @@ def child_environment(
         environment.pop(review_key, None)
     # A managed child is not the parent member's escaped tool process (450).
     environment.pop(MEMBER_RUN_ENV, None)
+    for name in [name for name in environment if is_antigravity_name(name)]:
+        del environment[name]
     return environment

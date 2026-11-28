@@ -26,7 +26,7 @@ import time
 from typing import Any, Callable, Mapping, TextIO
 
 from graftling import AgentControl, AgentsError, AgentsResult, Caller, bind
-from graftling.config import default_data_root
+from graftling.config import HOST_ONLY_REFUSAL, default_data_root, is_host_only_runtime
 from graftling.connection import agents_connection
 from graftling.notices import notice_id, notice_text
 from graftling.process import process_ancestors, process_arguments, process_executable
@@ -95,6 +95,8 @@ def read_configuration(document: object) -> tuple[Path, dict]:
     """Validate the Task-free host configuration; return the root and its settings."""
     if not isinstance(document, dict):
         raise ValueError('The DSH host configuration must be a JSON object.')
+    if any(is_host_only_runtime(key) for key in document):
+        raise ValueError(HOST_ONLY_REFUSAL)
     unknown = set(document) - CONFIG_KEYS
     if unknown:
         raise ValueError(f'Unknown DSH host configuration keys: {sorted(unknown)}; allowed: {sorted(CONFIG_KEYS)}.')

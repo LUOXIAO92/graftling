@@ -5,7 +5,8 @@
 Graftling lets the main Agent of Claude Code, Codex, Pi or DeepSeek Harness (DSH)
 start and control child Agents through one tool, `subagents`. A child can run on any of those
 four Runtimes and keeps its own native Session there. It needs no project, Task or
-Git repository.
+Git repository. Google Antigravity can be the host as well, but never a child
+([Antigravity](docs/install/antigravity.md); not yet run with a real Antigravity).
 
 The distribution is called `graftling`. It installs two commands, `subagents` and
 `subagents-mcp`, and the Python package `graftling`. Before 0.9.0 the tool and the
@@ -14,7 +15,8 @@ commands were named `agents` and `agents-mcp`; see [Moving to 0.9.0](#moving-to-
 - [`PUBLIC_API.md`](PUBLIC_API.md): the stable interface and the version rules.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each version.
 - Host notes: [Claude Code](docs/install/claude-code.md), [Codex](docs/install/codex.md),
-  [Pi](docs/install/pi.md), [DSH](docs/install/dsh.md).
+  [Pi](docs/install/pi.md), [DSH](docs/install/dsh.md),
+  [Google Antigravity](docs/install/antigravity.md).
 
 The code is in `src/graftling`; `pyproject.toml` at the repository root builds it.
 The wheel carries the code, the files it reads at run time, `PUBLIC_API.md` and the
@@ -92,6 +94,7 @@ follow the note for the host you use:
 | Codex | [docs/install/codex.md](docs/install/codex.md) | `"$AGENTS_PYTHON" -m graftling.codex.host` runs a headless parent. No plugin |
 | Pi | [docs/install/pi.md](docs/install/pi.md) | `pi install` of its `graftling/pi` directory, or `-e` for one invocation |
 | DSH | [docs/install/dsh.md](docs/install/dsh.md) | `dsh plugin add` of its `graftling/dsh` directory, or `--patch` for one invocation. The plugin runs that installation's Python |
+| Google Antigravity (`agy` CLI, 2.0 app, IDE) | [docs/install/antigravity.md](docs/install/antigravity.md) | `"$AGENTS_PYTHON" -m graftling.antigravity.host configuration --write` generates the workspace plugin `<project>/.agents/plugins/graftling/` from it. Host only: Antigravity is never started as a child. Not yet run with a real Antigravity |
 
 To upgrade an installation made without a tag, run `uv tool upgrade graftling`: it
 fetches `main` again and installs its new commit, if any. An installation pinned to a
@@ -224,6 +227,7 @@ earlier releases, still wins when given:
 | Codex | `--directory`; `GRAFTLING_DATA_ROOT`; else `<Session cwd>/.agents-control` ([Codex install](docs/install/codex.md)) |
 | Pi | `root` in the JSON file `--agents-config` names; `GRAFTLING_DATA_ROOT`; else `<project>/.agents-control` ([Pi install](docs/install/pi.md#data-root-and-configuration)) |
 | DSH | `root` in the JSON file `GRAFTLING_DSH_CONFIG` names; `GRAFTLING_DATA_ROOT`; else `<project>/.agents-control` ([DSH install](docs/install/dsh.md#data-root-and-configuration)) |
+| Google Antigravity | `root` in `antigravity-host.json`, which configuration `--write` puts in `GRAFTLING_DATA_ROOT` when set (then also the root), else in `<project>/.agents-control` ([Antigravity install](docs/install/antigravity.md#generate-the-plugin-files)) |
 
 `GRAFTLING_DATA_ROOT` only chooses the directory; per-Runtime child settings stay
 in the host's own file (`--agents-config`, `GRAFTLING_DSH_CONFIG`, Codex
@@ -363,7 +367,9 @@ as a credential stays with the host: anything with a `_`-separated part ending i
 `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIAL`, such as `HF_TOKEN`, `AWS_SECRET_ACCESS_KEY`
 or `PGPASSWORD`. Ordinary variables such as `PATH` and `HOME` are unchanged. A connection
 naming no `api_key_env` keeps the variables that Runtime logs in with, and a Runtime's own
-login file is untouched. A reviewer's key is not handed to the child it judges.
+login file is untouched. A reviewer's key is not handed to the child it judges. No child,
+child MCP server or Codex tool shell receives a Google Antigravity variable
+(`ANTIGRAVITY_*`), declared or not.
 
 To give a child another variable, declare its name in your configuration. A model cannot
 ask for one through `create`, which refuses it:
@@ -559,6 +565,16 @@ Tests is expected to work and has not been seen to.
 The table does not cover Windows. There, Claude and Pi children are refused; see
 [Windows](#windows).
 
+**Google Antigravity host (657, unreleased): Tests only.** No Antigravity has run with
+graftling yet, on any of its three surfaces. Stand-in processes in place of Antigravity
+show the generated plugin files, each call's association through the plugin's hooks, the
+refusals (no hook yet, a hook run outside Antigravity's own process or from a model's
+tool call, an Antigravity subagent, a managed child starting the host, a second host),
+`main_notices` and its return when a call is cancelled, and that `antigravity` is never a
+child and `ANTIGRAVITY_*` never reaches one. The `agy` CLI is the first surface to be
+tried for real; the 2.0 desktop app and the IDE share its plugin contract and have not been
+tried ([Antigravity install](docs/install/antigravity.md)).
+
 A Pi child has not yet run under a real host parent. Real Pi children have only run
 with a test parent through the Python interface. `ask_parent` from a real Pi child has
 not run at all.
@@ -634,6 +650,17 @@ After upgrading:
 
 ## Known limits
 
+- Google Antigravity (657) is a host only. `antigravity` as a child Runtime is refused
+  everywhere, and graftling never starts Antigravity in any way. The host follows
+  Antigravity's documented plugin and hook contract and has not run with a real
+  Antigravity: the hook input's field names, the tool's namespaced name, which process
+  starts the MCP server and runs the hooks, and how a subagent's conversation is marked
+  are documentation or specification, not observation
+  ([list](docs/install/antigravity.md#what-a-real-session-must-confirm)). A hook command
+  run from a model's tool call is refused by the host only where it can read the
+  caller's environment (macOS, Linux, and not an Apple platform binary); elsewhere only
+  the hook command itself refuses it, and a tool call that removes the marker from its
+  own environment before running the hook is not detected there.
 - `workspace` on `create` narrows a child to a directory inside the caller's own. It
   is not a sandbox by itself; each Runtime confines the child only as far as its own
   sandbox follows the working directory ([`PUBLIC_API.md`](PUBLIC_API.md) section 2).
