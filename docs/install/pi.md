@@ -169,7 +169,7 @@ No environment variable disables the default host. In sandbox runs, starting Pi 
 
 - The model can call the `subagents` tool through the MCP server `graftling`, exposed as
   `mcp__graftling__subagents`.
-- Ask it to use the `subagents` tool to create a Claude child that answers with one word. A
+- Ask it to use the `subagents` tool to create a Claude child that answers one word. A
   message appears in the Pi Session titled
   `[subagents notice from <agent> · completed · execution <execution>]`.
 - `status` then shows `last_result.notification: delivered`, with the child's answer

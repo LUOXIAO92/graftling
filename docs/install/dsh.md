@@ -238,7 +238,7 @@ been run with a refused start.
 - The model can call the `subagents` tool through the MCP server `graftling`, exposed as
   `mcp__graftling__subagents`.
 - Ask it to use the `subagents` tool (not DSH's own subagents) to create a Claude child
-  that answers with one word, and to `wait` for it before ending the task.
+  that answers one word, and to `wait` for it before ending the task.
 - A notice appears in the Session as `<agent> · completed` above the answer rendered as
   Markdown; DSH's native card underneath holds the model text
   `[Graftling notice from <agent> · completed · execution <execution>]`, the answer, and a

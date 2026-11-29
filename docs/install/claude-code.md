@@ -230,7 +230,7 @@ runs recorded trust as `hasTrustDialogAccepted` for the project in Claude Code's
   registered`, and the state of notice push without triggering a model turn. `/mcp` lists
   `graftling`, and the model calls the tool `mcp__graftling__subagents`.
 - Ask the model to use the `subagents` tool (not Claude Code's own Task subagents) to
-  create a Claude child that answers with one word, then `wait` for it. The result shows
+  create a Claude child that answers one word, then `wait` for it. The result shows
   `state: standby` and `last_result.outcome: completed`.
 - On Claude Code 2.1.314 or later, the transcript shows each message the model sends as a
   row `subagents → <child>` with the message rendered as Markdown, and the child's reply as
