@@ -1,4 +1,4 @@
-# agents on Claude Code
+# Claude Code host
 
 This makes a Claude Code Session the host of its child Agents. Back to the
 [README](../../README.md).
@@ -10,8 +10,8 @@ This makes a Claude Code Session the host of its child Agents. Back to the
   when a Claude child starts. The real runs used 2.1.312 and 2.1.314.
 - A directory you will start Claude Code from. It does not need to be a Git
   repository.
-- On Windows, the [README's Windows prerequisites](../../README.md#windows). There the
-  host works only with the generated plugin files, and Claude children are refused.
+- On Windows, the [Windows prerequisites](../windows.md#prerequisites). There the host
+  works only with the generated plugin files, and Claude children are refused.
 
 ## Install graftling
 
@@ -46,11 +46,12 @@ marketplace: add the one inside your installation.
 Not on native Windows: there the plugin's server fails, and at session start the plugin
 says that it is not supported on native Windows and names `configuration --write`, in the
 transcript (in print mode a `ui_log` event), in `/agents-context` and as a line in
-`.agents-control/host.log` ([Known limits](../../README.md#known-limits)). Generate the
-plugin files instead.
+`.agents-control/host.log`
+([Windows limits](../windows.md#claude-code-hosts-only-through-generated-plugin-files)).
+Generate the plugin files instead.
 
 > Seen on a real host only in print mode (`claude -p`), with the marketplace added from a
-> local checkout (before 581 moved it into the installation), the plugin installed at
+> local checkout, the plugin installed at
 > project scope and `GRAFTLING_PYTHON` exported in the shell: the plugin loaded, its tool
 > created a Claude child and `wait` returned it completed. A missing Python showed in
 > `host.log` and as a failed server in `claude mcp list`, and a project with both hosts
@@ -85,8 +86,7 @@ plugin files instead.
    `.agents-control/`.
 
 3. Start Claude Code in the project, as in [Start it](#start-it). The plugin's MCP server
-   is `subagents`; Claude Code calls its tool `mcp__plugin_graftling_subagents__subagents`
-   (before 0.9.0: server `agents`, tool `mcp__plugin_graftling_agents__agents`).
+   is `subagents`; Claude Code calls its tool `mcp__plugin_graftling_subagents__subagents`.
 
 On its first start the host writes `.agents-control/claude-host.json`, the same file
 `configuration --write` writes: `cwd` is the directory Claude Code started in, `claude`
@@ -120,7 +120,7 @@ tool show it), and the plugin's module stays inactive. The module stands aside o
 (the Session's directory or one above it); a value inherited from another configured
 project, such as from a shell started in its Claude Code session, is ignored. Keep one: run
 `claude plugin disable graftling@graftling --scope local` in that project, or remove the
-`graftling` server (`agents` before 0.6.0) from `.mcp.json`, the two `GRAFTLING_CLAUDE_HOST_*` entries from
+`graftling` server from `.mcp.json`, the two `GRAFTLING_CLAUDE_HOST_*` entries from
 `.claude/settings.local.json` and `.claude/skills/agents-claude-host/`.
 
 To upgrade, upgrade the uv installation as in the [README](../../README.md#install)
@@ -150,10 +150,10 @@ Running it again on a configured project updates only what the command owns: `co
 and `args` of the `graftling` server, the two `env` entries, `cwd` and `claude` in the host
 configuration, and the plugin files. Everything else stays, including other keys of the
 `graftling` server such as `env`, other servers and `root`, `channel_file`, `settings` and
-`runtimes` in the host configuration. The one exception is the server `agents` that this
-command wrote before 0.6.0: when it starts `graftling.claude.host`, it is removed, so the
-model does not see two sets of tools. An `agents` server that starts anything else stays. Without `--write`, the printed host configuration
-shows the `root` and `channel_file` that would be kept.
+`runtimes` in the host configuration. The one exception is a legacy server named `agents`
+that starts `graftling.claude.host`: it is removed, so the model does not see two sets of
+tools. An `agents` server that starts anything else stays. Without `--write`, the printed
+host configuration shows the `root` and `channel_file` that would be kept.
 
 If you moved the project, a `root` or `channel_file` inside its old directory moves to
 the same relative place in the new one. A path outside the old directory stays as it is.
@@ -187,10 +187,11 @@ log in to that endpoint with your own Claude login (environment variables, keych
 `.credentials.json`). With it, the child reaches `base_url` with that key only, and
 starts without your user, project and local Claude settings files, whose `env` or
 `apiKeyHelper` could add another credential
-([Connections](../../README.md#connections)). Without `base_url` nothing changes.
+([Claude connections with `base_url`](../configuration.md#claude-connections-with-base_url)).
+Without `base_url` nothing changes.
 
 `config.yml` for connections and presets goes in the data root,
-`.agents-control/config.yml`. See [Configuration](../../README.md#configuration).
+`.agents-control/config.yml`. See [Configuration](../configuration.md).
 
 ## Start it
 
@@ -209,8 +210,8 @@ was not accepted, Claude Code 2.1.314 does not load the generated plugin, yet th
 `graftling` server still connects and the tool is offered; every call then fails with
 `authority-denied`. The message says that Claude Code has not loaded graftling's plugin,
 that a project's plugin loads only once the folder trust is accepted, and how to accept
-it, and `host.log` records it once as `subagents-call refused: ...` (652). Seen with
-Claude Code 2.1.314 in print mode (650): on macOS the generated plugin loaded only once
+it, and `host.log` records it once as `subagents-call refused: ...`. Seen with
+Claude Code 2.1.314 in print mode: on macOS the generated plugin loaded only once
 the folder was trusted; on Windows Server 2022 every call failed as above in an
 untrusted folder and was answered once the trust was recorded. Those runs recorded the
 trust as `hasTrustDialogAccepted` for the project in Claude Code's own `.claude.json`;
@@ -282,7 +283,7 @@ with `unsupported-runtime`. Each entry is checked when the host starts.
 requires `model` and `sandbox` (`read-only` or `workspace-write`) and needs DSH
 0.2.0-rc.2 or later.
 
-For Pi children, first install [what a Pi child needs](../../README.md#what-a-pi-child-needs).
+For Pi children, first install [what a Pi child needs](pi.md#what-a-pi-child-needs).
 Pi's entry requires `provider` and `model`, and `executable` defaults to `pi` on the
 host's PATH:
 
@@ -318,9 +319,9 @@ and any existing `control/`, `native/` and `sessions/` there. `channel_file` and
 
 1. Upgrade the uv installation as in the [README](../../README.md#install)
    (`uv tool upgrade graftling` when installed without a tag).
-2. Run `configuration --write` again. **This is required:** an earlier copy of the
-   plugin never acknowledges a notice, so its pushed notices repeat once per host
-   process.
+2. Run `configuration --write` again. **This is required:** a copy of the plugin files
+   from an earlier version never acknowledges a notice, so its pushed notices repeat once
+   per host process.
 3. Start a new Claude Code process.
 
 ## Limits
@@ -333,7 +334,7 @@ and any existing `control/`, `native/` and `sessions/` there. `channel_file` and
   on 2.1.314); print mode showed no overlap. A call you cancel gets no response.
 - Two identical calls in parallel share one association, and the second gets a
   refusal you can retry.
-- A stop agents cannot confirm is reported in `host.log` only: the Session has closed
+- A stop graftling cannot confirm is reported in `host.log` only: the Session has closed
   and cannot see it. Read the state through `status` on the next host. If Claude Code
   kills the host before it finishes, a child can stay `running` with no notice until a
   later host process.

@@ -1,4 +1,4 @@
-# agents on Codex
+# Codex host
 
 This runs a Codex Session as the host of its child Agents. Back to the
 [README](../../README.md).
@@ -6,11 +6,11 @@ This runs a Codex Session as the host of its child Agents. Back to the
 ## Prerequisites
 
 - [uv](https://docs.astral.sh/uv/). It provides Python 3.12 or later.
-- Codex, installed and logged in. There is no version floor in agents; the real runs
+- Codex, installed and logged in. There is no version floor in graftling; the real runs
   used `codex-cli` 0.164.0, and some behaviour below is stated for that version.
-- On Windows, the [README's Windows prerequisites](../../README.md#windows): Codex's
-  tools need an interactive logon session, and inside Codex graftling is reachable only
-  through its MCP tool ([Known limits](../../README.md#known-limits); Codex 0.172.0).
+- On Windows, the [Windows prerequisites](../windows.md#prerequisites): Codex's tools
+  need an interactive logon session, and inside Codex graftling is reachable only through
+  its MCP tool ([Windows limits](../windows.md#known-limits); Codex 0.172.0).
 
 ## Install graftling
 
@@ -77,7 +77,7 @@ options. A top-level `connection` may set `runtime_home`, `base_url` or `api_key
 unless your settings name another reviewer.
 
 `config.yml` for connections and presets goes in the data root. See
-[Configuration](../../README.md#configuration).
+[Configuration](../configuration.md).
 
 The host adds a short passage after your `developerInstructions`, for the parent only.
 It says that `subagents` is how this host creates and controls children, and that Codex's
@@ -100,7 +100,7 @@ A notice from agents may arrive at any time and changes nothing. Then reply with
 | Flag | Meaning |
 | --- | --- |
 | `--settings <file>` | Required. The settings above |
-| `--directory <dir>` | Optional. The data root and the parent's retained state; wins over `GRAFTLING_DATA_ROOT`. Kept from earlier releases; the variable is the preferred way |
+| `--directory <dir>` | Optional. The data root and the parent's retained state; wins over `GRAFTLING_DATA_ROOT`. The variable is the preferred way |
 | `--output <file>` | Optional. Writes the result document as JSON |
 | `--resume` | Continue the retained parent Session in the same data root, found as above |
 | `<instruction>` | Required. The parent's instruction |
@@ -186,7 +186,7 @@ fails `create` with `unsupported-runtime`. All children run in
 `claude` takes the keys of the [Claude host's `settings`](claude-code.md#minimal-configuration)
 and needs Claude Code 2.1.299 or later. `dsh` requires `model` and `sandbox` and needs
 DSH 0.2.0-rc.2 or later. `pi` requires `provider` and `model`, and needs
-[what a Pi child needs](../../README.md#what-a-pi-child-needs).
+[what a Pi child needs](pi.md#what-a-pi-child-needs).
 
 **Pi children need a data root outside `worktree_path`** (`--directory` or
 `GRAFTLING_DATA_ROOT`; the default `<Session cwd>/.agents-control` is inside it). A
@@ -211,7 +211,7 @@ continue the parent; its children stay listed by `status`.
   or a reviewer failure reaches the parent, which can `accept` one retry or `decline`.
   The retry goes through auto review again. The accept path is shown by tests only.
 - `subagents` calls run one at a time on this host.
-- A stop agents cannot confirm is reported on stderr as `{"error": {"code":
+- A stop graftling cannot confirm is reported on stderr as `{"error": {"code":
   "stop-unconfirmed", ...}}` and in `stop_unconfirmed` in `--output`, and the host
   exits non-zero. The parent cannot see it, because its run has ended. A run that
   raises writes no `--output`, so only the stderr line names those Agents.

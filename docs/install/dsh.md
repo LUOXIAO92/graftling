@@ -1,4 +1,4 @@
-# agents on DSH
+# DSH host
 
 This makes a DeepSeek Harness (DSH) main Session the host of its child Agents, through
 a DSH plugin. Back to the [README](../../README.md).
@@ -10,9 +10,9 @@ a DSH plugin. Back to the [README](../../README.md).
   version cannot be read, is refused. The sources and real runs are DSH `0.2.2-alpha.2`.
 - pnpm, for `dsh plugin add`, which runs pnpm in the profile directory. `--patch` does
   not need it.
-- On Windows, the [README's Windows prerequisites](../../README.md#windows), including
-  what npm's skipped install scripts meant for pnpm. DSH 0.2.2-rc.5 ran there as host and
-  as child (649, 650).
+- On Windows, the [Windows prerequisites](../windows.md#prerequisites), including what
+  npm's skipped install scripts meant for pnpm. DSH 0.2.2-rc.5 ran there as host and as
+  child.
 
 ## Install graftling
 
@@ -46,7 +46,7 @@ which links the profile's `node_modules/graftling-dsh` to `$DSH_PACKAGE` (it sav
 Nothing else is needed: the next Session has the `subagents` tool, with its data in the
 project's `.agents-control` ([Data root](#data-root-and-configuration)).
 
-> Walked on a real host (569): `dsh plugin add` of an installed `graftling/dsh`
+> Walked on a real host: `dsh plugin add` of an installed `graftling/dsh`
 > directory registered `graftling-dsh` as a `link:` dependency, with DSH 0.2.2-rc.5 and
 > pnpm 12.21.0. Not yet walked: a Session of a profile added from a uv installation.
 
@@ -71,7 +71,7 @@ and `<installation>\Scripts\python.exe`, else `python.exe` there. A venv's
 `python.exe` is a launcher that starts the interpreter as its own child, so the plugin
 starts the venv's base interpreter directly, with `__PYVENV_LAUNCHER__` naming the
 venv's Python: the host and the MCP server are then direct children of DSH's `node`, as
-the host requires (649; seen on a real host, 650).
+the host requires (seen on a real host).
 
 ## Local files: `--patch` for one invocation
 
@@ -91,7 +91,7 @@ Then add `--patch /absolute/agents-host.patch.yml` to the `dsh` command below.
 On Windows, `name` must be the plugin's `file:` URL, not its path. DSH's plugin Loader
 imports the name as an ES module specifier, and Node reads a drive path such as
 `C:\...` as a URL scheme (`ERR_UNSUPPORTED_ESM_URL_SCHEME`); the Loader only logs that,
-so the row never loads (649). Print the URL with:
+so the row never loads. Print the URL with:
 
 ```sh
 "$AGENTS_PYTHON" -c 'import graftling.dsh, pathlib; print((pathlib.Path(graftling.dsh.__file__).parent / "plugin.mjs").as_uri())'
@@ -174,8 +174,8 @@ The same `GRAFTLING_DATA_ROOT` for both hosts shares one directory without eithe
 ### Explicit configuration: `GRAFTLING_DSH_CONFIG`
 
 When `GRAFTLING_DSH_CONFIG` names a file, it is used instead, for every Session of that
-DSH, whatever its working directory, and whatever `GRAFTLING_DATA_ROOT` says. It is kept
-from earlier releases; use it for per-Runtime settings. `/absolute/dsh-host.json`:
+DSH, whatever its working directory, and whatever `GRAFTLING_DATA_ROOT` says. Use it for
+per-Runtime settings. `/absolute/dsh-host.json`:
 
 ```json
 {"root": "/absolute/agents-data"}
@@ -186,7 +186,7 @@ key stops the start. Per-Runtime settings ([below](#children-on-other-runtimes))
 this file.
 
 `config.yml` for connections and presets goes in the data root. See
-[Configuration](../../README.md#configuration).
+[Configuration](../configuration.md).
 
 ### Turning it off
 
@@ -248,9 +248,9 @@ not been run with a refused start.
 `create`'s `runtime` selects the driver. `dsh` and `claude` need nothing more. A DSH
 child runs the `deepseek-official` provider unless its connection names another one
 DSH serves (such as `opencode-go` or `openrouter`, with that connection's `api_key_env`), on a DSH home of its own unless
-the connection declares `home`, with the key from the environment; the
-[README](../../README.md#a-dsh-childs-provider-home-and-key) says where each comes from
-and what is not yet walked. The sections below set defaults for each:
+the connection declares `home`, with the key from the environment;
+[A DSH child's provider, home and key](../configuration.md#a-dsh-childs-provider-home-and-key)
+says where each comes from and what is not yet walked. The sections below set defaults for each:
 
 ```json
 {
@@ -295,7 +295,7 @@ and what is not yet walked. The sections below set defaults for each:
   it a Codex `create` fails with `invalid-config`.
 - `pi`: the whole Pi child request, every field above but `api_key_env` is required, and
   `worktree_path` is the host's working directory. Without it a Pi `create` fails with
-  `unsupported-runtime`. It needs [what a Pi child needs](../../README.md#what-a-pi-child-needs),
+  `unsupported-runtime`. It needs [what a Pi child needs](pi.md#what-a-pi-child-needs),
   and the data root must lie outside the directory the Pi child works in.
 
 Set a model at `create` to choose another one for one child.
@@ -316,30 +316,11 @@ Set a model at `create` to choose another one for one child.
 
 > Not yet walked on a real host: `dsh plugin add` over an earlier install of this package.
 
-### Moving from the 0.7.0 DSH install
-
-0.7.0 also installed `graftling-dsh` from this repository's GitHub address (the Plugins
-page or `dsh plugin add "git+https://github.com/LUOXIAO92/graftling.git#<commit>"`), and
-that plugin built its own copy of graftling under `$DSH_HOME/graftling-python`. Both are
-gone: the bare address now registers no bundle, and the `&path:/src/graftling/dsh`
-subdirectory form gives a plugin without its Python, which refuses to start with the
-`uv tool install` message. A profile that already has the 0.7.0 plugin keeps running
-it, and its copy of graftling, until you move. To move to the one installation:
-
-1. Remove the plugin from every profile that has it:
-   `dsh plugin --profile <profile> remove graftling-dsh`.
-2. With every DSH process stopped, delete the environment it built:
-   `rm -rf "${DSH_HOME:-$HOME/.dsh}/graftling-python"`.
-3. [Install graftling](#install-graftling) with uv and
-   [add the plugin](#distribution-dsh-plugin-add) from it to each profile again.
-
-The data root is unchanged, so held notices and children's records stay.
-
 ## Limits
 
 - A notice reaches a running parent at its next step, after the current model response
   or tool call.
-- A `headless` DSH exits once its task is idle, without waiting for agents children, and
+- A `headless` DSH exits once its task is idle, without waiting for graftling children, and
   then its children are stopped. So a parent that needs a child's answer within its task
   calls `wait` before ending it. Later notices arrive when you continue the Session.
 - While DSH or the Session is stopped, nothing is delivered and notices are held. On
@@ -354,7 +335,8 @@ The data root is unchanged, so held notices and children's records stay.
   from its pi-ai catalog when the connection names it and its `api_key_env`; a provider
   without `api_key_env`, or one DSH does not serve, is refused. Such a child has no
   `DEEPSEEK_API_KEY`, so DSH's web search fails unless the connection's `pass_env`
-  adds it; web fetch works ([README](../../README.md#a-dsh-childs-provider-home-and-key)).
+  adds it; web fetch works
+  ([Configuration](../configuration.md#a-dsh-childs-provider-home-and-key)).
 - `DEEPSEEK_BASE_URL` and `DEEPSEEK_SEARCH_BASE_URL` do not route a DSH child. Declare
   `base_url` on the connection or the DSH settings. With `DEEPSEEK_API_KEY` as that
   connection's key at another origin, web search goes to the same endpoint and DSH's
