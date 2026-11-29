@@ -94,7 +94,7 @@ follow the note for the host you use:
 | Codex | [docs/install/codex.md](docs/install/codex.md) | `"$AGENTS_PYTHON" -m graftling.codex.host` runs a headless parent. No plugin |
 | Pi | [docs/install/pi.md](docs/install/pi.md) | `pi install` of its `graftling/pi` directory, or `-e` for one invocation |
 | DSH | [docs/install/dsh.md](docs/install/dsh.md) | `dsh plugin add` of its `graftling/dsh` directory, or `--patch` for one invocation. The plugin runs that installation's Python |
-| Google Antigravity (`agy` CLI, 2.0 app, IDE) | [docs/install/antigravity.md](docs/install/antigravity.md) | `"$AGENTS_PYTHON" -m graftling.antigravity.host configuration --write` generates the workspace plugin `<project>/.agents/plugins/graftling/` from it. Host only: Antigravity is never started as a child. Real acceptance in the `agy` CLI in progress (659); the 2.0 app and the IDE have not been tried |
+| Google Antigravity (`agy` CLI, 2.0 app, IDE) | [docs/install/antigravity.md](docs/install/antigravity.md) | `"$AGENTS_PYTHON" -m graftling.antigravity.host configuration --write` generates the workspace plugin `<project>/.agents/plugins/graftling/` from it. Host only: Antigravity is never started as a child. Real acceptance in the `agy` CLI on macOS (659); the 2.0 app and the IDE have not been tried |
 
 To upgrade an installation made without a tag, run `uv tool upgrade graftling`: it
 fetches `main` again and installs its new commit, if any. An installation pinned to a
@@ -565,13 +565,14 @@ Tests is expected to work and has not been seen to.
 The table does not cover Windows. There, Claude and Pi children are refused; see
 [Windows](#windows).
 
-**Google Antigravity host (657, 659, unreleased): Tests, plus one real `agy` CLI session.**
-That session (659, macOS) confirmed the plugin layout, the tool name and that the
+**Google Antigravity host (0.12.0; 657, 659): Tests, plus real `agy` CLI sessions.**
+The first session (659, macOS) confirmed the plugin layout, the tool name and that the
 hooks run under the process that starts the server. It also showed that agy adds a
 `toolSummary` to the hook's tool arguments, which refused every call until 659 fixed
 it. It also showed that a native subagent's hook input carries no parent marker, so the host
 now serves only the agy session's first conversation ([Known limits](#known-limits)). The
-fixed host has not yet run under a real agy. Stand-in processes in place of Antigravity
+fixed host then ran under a real agy (659): calls served, Claude children, notices, the
+refused `antigravity` child and the denied native subagent. Stand-in processes in place of Antigravity
 show the generated plugin files, each call's association through the plugin's hooks, the
 refusals (no hook yet, a hook run outside Antigravity's own process or from a model's
 tool call, an Antigravity subagent, a managed child starting the host, a second host),

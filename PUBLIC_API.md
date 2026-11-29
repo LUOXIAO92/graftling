@@ -196,7 +196,7 @@ notes (`install/`) are public with their documented flags:
 - The DSH host: the `GRAFTLING_DSH_CONFIG` variable naming that file and its
   keys (1.7). The agents DSH plugin starts `python -I -m graftling.dsh.host
   --config <file>` itself; its pipe protocol with the plugin is private.
-- The Google Antigravity host (657, unreleased): `python -m graftling.antigravity.host
+- 0.12.0 (657): the Google Antigravity host: `python -m graftling.antigravity.host
   configuration --project <dir> [--write]`, `... serve --config <file>` and the hook
   command `python -m graftling.antigravity.hook`, with the files and keys of 1.8.
 - 0.8.0 (577): the `GRAFTLING_DATA_ROOT` variable, an absolute directory,
@@ -610,7 +610,7 @@ with its own `__all__`:
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
-| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (657, unreleased; 1.8) |
+| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8) |
 | `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `import_native`, `import_sqlite`, `verify_sqlite` |
 
 Session reading (since 466), the parts of `session_read` (1.2) for a host or a
@@ -1164,12 +1164,13 @@ the host's calls, a DSH child's turn, its stop, and the service ending within
 
 **Notices, delivery conditions and shutdown** are section 4.
 
-### 1.8 Google Antigravity host (657, unreleased)
+### 1.8 Google Antigravity host (0.12.0, 657)
 
 Google Antigravity (the `agy` CLI, the 2.0 desktop app and the IDE) is a host only:
 graftling never starts it, as a child or otherwise (section 2). This host is shown by
-stand-in tests only; no Antigravity has run with it (`docs/install/antigravity.md`
-lists the documented facts a real session must confirm).
+stand-in tests and by real interactive `agy` CLI sessions on macOS (659); the 2.0
+desktop app and the IDE have not been tried (`docs/install/antigravity.md` lists the
+documented facts and what the agy CLI sessions showed).
 
 **Files.** `python -m graftling.antigravity.host configuration --project <dir>`
 prints, and with `--write` writes, these files; without `--write` nothing is written
@@ -1259,8 +1260,11 @@ platform. The server also refuses once its parent has changed.
 **Notices** are the Claude Code host's next-result delivery (section 4): the host runs
 `AgentControl(..., request_notices=True, hold_notices=True)`; `wait` and `status`
 consume what they show; anything else comes once at the top level of the next
-successful `subagents` result as `main_notices`, and goes back to pending through
-`on_discard` when that call is cancelled or its client is gone. No sidecar is declared
+`subagents` result the host executes, a failed one included, as `main_notices` (as
+the Claude Code host's: the real agy session of 659 received one on a refused
+`create`). A call refused before it runs (no association, `authority-denied`) carries
+none. The notices go back to pending through `on_discard` when that call is cancelled
+or its client is gone. No sidecar is declared
 and nothing calls `agentapi`. **Shutdown** is the Claude Code host's: on input end,
 SIGINT or SIGTERM, `stop_owned` and `exit_if_owned_unconfirmed` within 10 seconds, the
 ends kept `held`, and the lines in `host.log`.
@@ -2685,6 +2689,17 @@ Consumers must ignore result fields and archive fields they do not know.
 
 Recorded classifications:
 
+- 0.12.0 is incompatible and raises the minor version, by the user's decision of
+  2026-11-29 (Worldline user-decision 20261129T180754.573774+0900): no child Runtime,
+  child MCP server or Codex tool shell receives an `ANTIGRAVITY_*` variable, whatever
+  `pass_env` or `api_key_env` names (657, 3.1). A child used to inherit them, and a
+  `pass_env` naming one used to pass it: a default that changes observable behaviour
+  and accepting less, as 0.3.0 (433) for credential-class variables. Compatible in the
+  same release: the `graftling.antigravity` package and host (1.8), the hook
+  operations' `prompted` (659), and `antigravity` refused as a child Runtime with the
+  codes an unknown Runtime already got (`unsupported-runtime`, `invalid-config`; only
+  the message changes, 1.2). A GraphTraj on 0.12.0 needs
+  `graftling>=0.12.0,<0.13`.
 - 0.11.0 is compatible and raises the minor version by the user's decision of
   2026-11-28, where these rules give a patch: native Windows support (632-652). On
   POSIX only two `authority-denied` messages of the Claude Code host change (652); the

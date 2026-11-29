@@ -4,7 +4,7 @@ This makes an interactive Google Antigravity conversation the host of its child
 Agents: the Antigravity CLI (`agy`), the Antigravity 2.0 desktop app or the
 Antigravity IDE. Back to the [README](../../README.md).
 
-**Status (657, 659, unreleased).** Implemented to Antigravity's documented
+**Status (0.12.0; 657, 659).** Implemented to Antigravity's documented
 workspace-plugin contract. A real interactive `agy` CLI session on macOS (Task 659)
 confirmed most of that contract. It also showed two differences, both fixed by 659.
 First, agy adds a `toolSummary` to the hook's tool arguments; before 659 that made
@@ -130,8 +130,9 @@ hooks associate either form; a tool named `subagents` on any other server is lef
 
 Children's ends and approval requests reach you the way graftling already delivers
 them (`PUBLIC_API.md` section 4): a `wait` returns them, `status` shows them, and what
-neither consumed comes once with the next successful `subagents` result as
-`main_notices`. If that call is cancelled or the client is gone, the notices go back
+neither consumed comes once with the next `subagents` result the host executes as
+`main_notices`, a failed one included (in the real agy session a refused `create`
+carried it); a call refused before it runs carries none. If that call is cancelled or the client is gone, the notices go back
 to pending. No sidecar runs and nothing sends a message into an idle conversation:
 Antigravity starts no model turn because of graftling.
 

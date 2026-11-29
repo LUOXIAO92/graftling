@@ -13,9 +13,17 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
-## Unreleased
+## 0.12.0 (incompatible)
 
-The version number is unchanged until the release (660).
+Google Antigravity as an independent host (657), with the fixes from its real
+acceptance in the `agy` CLI (659). The release is incompatible by section 7 of the
+public interface, by the user's decision of 2026-11-29 (Worldline user-decision
+20261129T180754.573774+0900): no child Runtime, child MCP server or Codex tool shell
+receives an `ANTIGRAVITY_*` variable any more, whatever `pass_env` or `api_key_env`
+names (under Changed), as 0.3.0 (433) stopped children inheriting credential-class
+variables. The new host and the hook operations' `prompted` are compatible additions.
+GraphTraj's range `graftling>=0.10.0,<0.12` excludes 0.12.0, so GraphTraj moves to
+`graftling>=0.12.0,<0.13`.
 
 ### Added
 
@@ -29,8 +37,9 @@ The version number is unchanged until the release (660).
   process or from a model's tool call, an Antigravity subagent and a managed child starting
   the host are refused. Notices use `wait`, `status` and `main_notices`, with no sidecar.
   New package `graftling.antigravity` (`AntigravityCalls`, `verify_hook_caller`,
-  `antigravity_plugin`, `tool_target`). Shown only with stand-in processes: no Antigravity
-  has run with it (`docs/install/antigravity.md`; PUBLIC_API 1.8).
+  `antigravity_plugin`, `tool_target`). Shown with stand-in processes and in real
+  interactive `agy` CLI sessions on macOS (659); the 2.0 desktop app and the IDE have not
+  been tried (`docs/install/antigravity.md`; PUBLIC_API 1.8).
 
 ### Fixed
 
