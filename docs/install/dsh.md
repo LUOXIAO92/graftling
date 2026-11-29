@@ -90,8 +90,8 @@ Then pass `--patch /absolute/agents-host.patch.yml` to the `dsh` command below.
 
 On Windows, `name` must be the plugin's `file:` URL rather than its path. Because DSH's
 plugin loader imports `name` as an ES module specifier, Node reads a drive path such as
-`C:\...` as a URL scheme (`ERR_UNSUPPORTED_ESM_URL_SCHEME`) and only logs that error, so
-the row never loads. Print the URL with:
+`C:\...` as a URL scheme (`ERR_UNSUPPORTED_ESM_URL_SCHEME`); the loader only logs that
+error, so the row never loads. Print the URL with:
 
 ```sh
 "$AGENTS_PYTHON" -c 'import graftling.dsh, pathlib; print((pathlib.Path(graftling.dsh.__file__).parent / "plugin.mjs").as_uri())'

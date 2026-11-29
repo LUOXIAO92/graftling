@@ -160,7 +160,7 @@ login under `connection: null`.
 - **`base_url`.** On another provider, `base_url` replaces that provider's address in DSH's
   catalog while keeping its catalog protocol. On `deepseek-official`, it replaces only that
   address, so the endpoint must serve the same API. URLs must use `http` or `https` with
-  no user, password, query, or fragment, or startup fails with `ROLE_CONFIG_INVALID`. The
+  no user, password, query, or fragment; otherwise it is refused with `ROLE_CONFIG_INVALID`. The
   model is then declared directly to DSH rather than read from its catalog. With the
   default key, web search targets the same address and the DeepSeek Search and Fetch row is
   disabled; to keep official search alongside a gateway, name the gateway's key in another

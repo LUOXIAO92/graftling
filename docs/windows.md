@@ -14,7 +14,8 @@ Windows versions have not been tried. (See the [README](../README.md) for an ove
 Observed on a real Windows host: Claude Code (2.1.314), Pi (1.4.0), and DSH (0.2.2-rc.5)
 hosts each created and received replies from a DSH child; the Claude Code host refused a
 Claude child and the Pi host refused a Pi child; and a Codex parent host created a Codex
-child through its MCP tool whose tools ran, stopped, and were taken over (Codex 0.172.0).
+child through its MCP tool, and that child's tools ran, stopped, and were taken over
+(Codex 0.172.0).
 Other host-and-child pairs have not run with real Runtimes on Windows.
 
 ## Prerequisites

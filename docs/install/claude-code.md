@@ -339,7 +339,7 @@ above and move `config.yml` along with any existing `control/`, `native/`, and
   no response.
 - Two identical parallel calls share one association, and the second receives a retryable
   refusal.
-- A shutdown failure graftling cannot confirm is recorded only in `host.log`, since the
+- A stop graftling cannot confirm is recorded only in `host.log`, since the
   Session has already closed; inspect child state through `status` on the next host. If
   Claude Code kills the host prematurely, a child can stay `running` with no notice until
   a later host process starts.

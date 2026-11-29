@@ -33,7 +33,7 @@ service and a single parent Session, registering the `subagents` tool
 (`mcp__graftling__subagents`) for that Session.
 
 As a result, it **cannot** attach to a Codex session you already have open in the terminal
-or desktop app, and you cannot converse with the parent while it runs: each invocation
+or an app, and you cannot converse with the parent while it runs: each invocation
 takes one instruction, and `--resume` supplies the next one.
 
 ## Local files

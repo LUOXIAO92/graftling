@@ -33,7 +33,7 @@ The table above does not cover Windows, where Claude and Pi children are refused
 sessions verified the plugin layout, the tool name, hooks running under the process that
 starts the server, tool calls, Claude children, notice delivery, the refused `antigravity`
 child, and the denied native subagent. Automated tests with stand-in processes cover
-generated plugin files, call association via hooks, all refusal paths (no hook yet, hook
+generated plugin files, call association via hooks, the refusals (no hook yet, hook
 run outside Antigravity or from a model tool call, Antigravity subagents, managed children
 starting a host, and a second host), `main_notices` and returning notices when a call is
 cancelled, plus enforcement that `antigravity` is never a child and `ANTIGRAVITY_*` never
