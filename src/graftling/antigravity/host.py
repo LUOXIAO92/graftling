@@ -41,7 +41,7 @@ from graftling.process import process_alive, process_ancestors
 from graftling.shutdown import exit_if_owned_unconfirmed, stop_owned
 from graftling.stdio import use_utf8_stdio
 from graftling.tool import TOOL_NAME
-from .plugin import antigravity_plugin
+from .plugin import antigravity_plugin, without_summary
 
 # The plugin's name and its mcp_config.json server key: Antigravity names the
 # server graftling_graftling and the tool mcp_graftling_graftling_subagents.
@@ -188,7 +188,13 @@ class AntigravityCalls(NativeCalls):
         raise AgentsError('invalid-input', 'Expected one Antigravity hook operation.')
 
     def call(self, request: dict, tool: str = TOOL_NAME) -> AgentsResult:
-        """Consume this request's association; before any hook arrived, refuse naming trust and the plugin."""
+        """Consume this request's association; before any hook arrived, refuse naming trust and the plugin.
+
+        Antigravity's own ``toolSummary``, should a client pass it on to MCP, is dropped first, as the hook
+        drops it (:func:`graftling.antigravity.plugin.without_summary`): it neither breaks the match nor
+        reaches the feature.
+        """
+        request = without_summary(request)
         with self.lock:
             reached = self.reached
             first = not reached and not self.unreached_logged

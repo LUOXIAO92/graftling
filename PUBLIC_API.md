@@ -1198,7 +1198,10 @@ model sees `mcp_graftling_graftling_subagents`, or calls `call_mcp_tool` with
 `tool_target(tool_call, plugin, server, tools=("subagents",))` returns `(tool,
 arguments)` for a hook's `toolCall` that calls one of `tools` on that server in either
 form, with either server name (`<plugin>_<server>` or `<server>`), and `None` for
-anything else, a same-named tool of another server included.
+anything else, a same-named tool of another server included. The returned arguments
+never hold a top-level `toolSummary`: the agy CLI adds it to the hook's `args`, and the
+MCP request does not carry it (659). `AntigravityCalls.call` also drops it from an MCP
+request before matching, so it never reaches a feature.
 
 **Serving.** `serve --config <file>` refuses, answering every call with the reason and
 writing it to `host.log` beside the configuration (as the Claude Code host's

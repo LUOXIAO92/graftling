@@ -4,13 +4,14 @@ This makes an interactive Google Antigravity conversation the host of its child
 Agents: the Antigravity CLI (`agy`), the Antigravity 2.0 desktop app or the
 Antigravity IDE. Back to the [README](../../README.md).
 
-**Status (657, unreleased).** Implemented to Antigravity's documented workspace-plugin
-contract and shown only by automated tests with stand-in processes. No Antigravity
-has run with it yet. The `agy` CLI is the primary target and awaits a real
-interactive session; the 2.0 desktop app and the IDE use the same plugin files and
-have not been tried on any machine. The facts this host takes from Antigravity's
-documentation, without a real run, are listed in
-[What a real session must confirm](#what-a-real-session-must-confirm).
+**Status (657, 659, unreleased).** Implemented to Antigravity's documented
+workspace-plugin contract. A real interactive `agy` CLI session on macOS (Task 659)
+confirmed most of that contract. It also showed one difference: agy adds a
+`toolSummary` to the hook's tool arguments. Before 659 that made every call fail with
+`authority-denied`; 659 fixed it. The 2.0 desktop app and the IDE use the same plugin
+files and have not been tried on any machine (implemented to the shared contract, not
+tried). [What a real session must confirm](#what-a-real-session-must-confirm) lists
+each fact and what the agy CLI session showed.
 
 **Antigravity is a host only.** graftling never starts Antigravity: not as a child,
 not headless, not through `agy -p`, ACP, `agentapi` or its SDK. A child Runtime
@@ -98,9 +99,14 @@ hooks associate either form; a tool named `subagents` on any other server is lef
   refuses itself in that case on every platform.
 - `PreToolUse` prepares the exact call (tool and arguments) for its
   `conversationId`; the MCP `tools/call` consumes it once; `PostToolUse` ends it;
-  `SessionStart` and `Stop` drop what the conversation left unconsumed. Overlapping
-  calls each end their own. A call for which no hook prepared an association is
-  refused with `authority-denied`.
+  `SessionStart` and `Stop` drop what the conversation left unconsumed (agy runs `Stop`
+  after every turn, when the turn's calls have ended). Overlapping calls each end their
+  own. A call for which no hook prepared an association is refused with
+  `authority-denied`.
+- agy adds a `toolSummary` string to every tool call's hook `args`, and the MCP
+  `tools/call` arguments do not carry it. It is Antigravity's own field: it is dropped
+  before the arguments are matched, and dropped from an MCP request too, so it never
+  reaches a feature. Every other argument must match exactly.
 - An Antigravity subagent (`invoke_subagent`, `/swarm`) is denied at `PreToolUse`
   (`decision: "deny"` with the reason) when its hook input has a `rootConversationId`
   other than its `conversationId`, or a `parentConversationId`.
@@ -152,18 +158,22 @@ refuses a tool call's environment.
 
 ## What a real session must confirm
 
-Taken from Antigravity's documentation (antigravity.google/docs, read on 2026-11-29)
-or from the specification, and shown here only with stand-ins:
+Each fact comes from Antigravity's documentation (antigravity.google/docs, read on
+2026-11-29) or from the specification. The last column is what one real interactive
+`agy` CLI session on macOS showed (Task 659, 2026-11-29). Its hook inputs were recorded
+by a separate diagnostic hook group in the same `hooks.json`, which kept names only and
+no variable values. The 2.0 desktop app and the IDE have not been tried (implemented to
+the shared contract, not tried).
 
-| Fact | Source |
-| --- | --- |
-| Workspace plugins live in `<project>/.agents/plugins/<plugin>/` with `plugin.json`, `mcp_config.json` and `hooks.json` at the plugin root, shared by the CLI, the 2.0 app and the IDE | docs: Plugins, Build plugins, Customization discovery |
-| `plugin.json` needs only `name` (kebab-case); `mcp_config.json` holds `mcpServers.<key>` with `command`, `args`, `cwd`, `env` and per-tool `tools.<name>.eager` | docs: Build plugins, MCP |
-| A plugin's server is named `<plugin>_<server>`; an eager tool is `mcp_<server name>_<tool>`, a lazy one is called through `call_mcp_tool` (`ServerName`, `ToolName`, `Arguments`) | docs: Plugins, MCP (tool loading) |
-| `hooks.json` maps a group name to events; `PreToolUse`/`PostToolUse` take `{matcher, hooks}` with a regular-expression matcher on the tool name; `SessionStart`/`Stop` take a flat handler list; a handler is `{type: "command", command, timeout}` run through a shell with the plugin root as its working directory | docs: Lifecycle hooks, Build plugins |
-| Hook input on stdin: `conversationId`, `workspacePaths`, `toolCall.name`, `toolCall.args`, `stepIdx`; output on stdout: `PreToolUse` `{decision, reason}` with `allow` delegating to the user's policy and `deny` blocking; `{}` for `PostToolUse` and to allow a `Stop`; a non-zero exit fails open | docs: Lifecycle hooks, Build plugins |
-| The hook input's `args` equal the MCP `tools/call` arguments | inference; graftling matches them exactly |
-| The process that starts the MCP server also runs the hook commands, as their ancestor | specification D3; not documented |
-| `rootConversationId` / `parentConversationId` in a subagent's hook input | specification D3; not documented |
-| `ANTIGRAVITY_*` variables (`ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`, `ANTIGRAVITY_AGENTAPI_EXE`, `ANTIGRAVITY_SOURCE_METADATA` with a `tool` field in a tool call) | specification D1.2, D3; the documentation names only `ANTIGRAVITY_EXECUTABLE_DATA_DIR` (Sidecars) |
-| `trustedWorkspaces` gates a workspace's hooks | docs: Settings (the CLI's `trustedWorkspaces`); that it gates plugin hooks is the specification's |
+| Fact | Source | agy CLI session (659) |
+| --- | --- | --- |
+| Workspace plugins live in `<project>/.agents/plugins/<plugin>/` with `plugin.json`, `mcp_config.json` and `hooks.json` at the plugin root, shared by the CLI, the 2.0 app and the IDE | docs: Plugins, Build plugins, Customization discovery | Confirmed for the CLI: it loaded the plugin, started its server and ran its hooks |
+| `plugin.json` needs only `name` (kebab-case); `mcp_config.json` holds `mcpServers.<key>` with `command`, `args`, `cwd`, `env` and per-tool `tools.<name>.eager` | docs: Build plugins, MCP | Confirmed: the generated files worked as written |
+| A plugin's server is named `<plugin>_<server>`; an eager tool is `mcp_<server name>_<tool>`, a lazy one is called through `call_mcp_tool` (`ServerName`, `ToolName`, `Arguments`) | docs: Plugins, MCP (tool loading) | Confirmed for the eager form: `mcp_graftling_graftling_subagents` (shown on screen as `McpGraftlingGraftlingSubagents`); `call_mcp_tool` was not used |
+| `hooks.json` maps a group name to events; `PreToolUse`/`PostToolUse` take `{matcher, hooks}` with a regular-expression matcher on the tool name; `SessionStart`/`Stop` take a flat handler list; a handler is `{type: "command", command, timeout}` run through a shell with the plugin root as its working directory | docs: Lifecycle hooks, Build plugins | Confirmed, with two hook groups in one file |
+| Hook input on stdin: `conversationId`, `workspacePaths`, `toolCall.name`, `toolCall.args`, `stepIdx`; output on stdout: `PreToolUse` `{decision, reason}` with `allow` delegating to the user's policy and `deny` blocking; `{}` for `PostToolUse` and to allow a `Stop`; a non-zero exit fails open | docs: Lifecycle hooks, Build plugins | Input confirmed, with more: every event has `artifactDirectoryPath`, `conversationId`, `cwd`, `hookEventName`, `lastUserInput`, `modelName`, `transcriptPath` and `workspacePaths`; tool events add `stepIdx` and `toolCall` `{args, id, name}`; `PostToolUse` adds `error` (the tool's error text, empty on success); `Stop` adds `continuationActive`, `error`, `executionNum`, `fullyIdle` and `terminationReason`. `Stop` runs after **every turn** (`terminationReason` `NO_TOOL_CALL`), not only when a session ends. Whether `allow` only defers to the user's policy, and what a non-zero exit does, were not observed |
+| The hook input's `args` equal the MCP `tools/call` arguments | inference; graftling matches them exactly | **Contradicted**: agy adds `toolSummary` (a one-line description of the call) to the hook `args`, and the MCP request did not match them. Before 659 every call was refused with `authority-denied` ("No matching current native call association"). Since 659, `toolSummary` is dropped on both sides; the rest still matches exactly |
+| The process that starts the MCP server also runs the hook commands, as their ancestor | specification D3; not documented | Confirmed: the MCP server and every hook command are direct children of the `agy` process |
+| `rootConversationId` / `parentConversationId` in a subagent's hook input | specification D3; not documented | A top-level conversation's input has neither field. A subagent's input has not been observed yet |
+| `ANTIGRAVITY_*` variables (`ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`, `ANTIGRAVITY_AGENTAPI_EXE`, `ANTIGRAVITY_SOURCE_METADATA` with a `tool` field in a tool call) | specification D1.2, D3; the documentation names only `ANTIGRAVITY_EXECUTABLE_DATA_DIR` (Sidecars) | In the hook environment the only one is `ANTIGRAVITY_CONVERSATION_ID`. None of the named variables appears there; a model tool call's environment was not observed |
+| `trustedWorkspaces` gates a workspace's hooks | docs: Settings (the CLI's `trustedWorkspaces`); that it gates plugin hooks is the specification's | Not tested: the hooks ran in a workspace the user had been asked to trust, and no untrusted run was tried |

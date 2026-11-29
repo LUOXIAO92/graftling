@@ -21,6 +21,10 @@ from graftling.tool import TOOL_NAME
 # Antigravity's built-in tool through which a model calls an MCP tool that is not registered
 # eagerly (arguments ServerName, ToolName, Arguments).
 CALL_MCP_TOOL = 'call_mcp_tool'
+# The field the agy CLI adds to every tool call's hook ``args`` (a one-line description of the call;
+# seen in Task 659's real session) and that the MCP ``tools/call`` arguments do not carry. It is
+# Antigravity's own, never a tool argument: it is dropped before matching and before dispatch.
+TOOL_SUMMARY = 'toolSummary'
 # The hook events the plugin registers, in the order Antigravity fires them.
 HOOK_EVENTS = ('SessionStart', 'PreToolUse', 'PostToolUse', 'Stop')
 _NAME = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
@@ -55,14 +59,15 @@ def tool_target(tool_call: object, plugin: str, server: str, tools: Iterable[str
     unrelated tool, or a malformed call. Two forms match exactly:
     ``mcp_<server name>_<tool>`` and ``call_mcp_tool`` with ``ServerName`` and
     ``ToolName``, where the server name is either form of :func:`server_names`.
-    ``Arguments`` given as JSON text are parsed.
+    ``Arguments`` given as JSON text are parsed. Antigravity's own
+    ``toolSummary`` (:data:`TOOL_SUMMARY`) is not part of the returned arguments.
     """
     if not isinstance(tool_call, Mapping) or not isinstance(tool_call.get('name'), str):
         return None
     name, args, names, tools = tool_call['name'], tool_call.get('args'), server_names(plugin, server), tuple(tools)
     for tool in tools:
         if name in (f'mcp_{each}_{tool}' for each in names):
-            return tool, args
+            return tool, without_summary(args)
     if name != CALL_MCP_TOOL or not isinstance(args, Mapping):
         return None
     if args.get('ServerName') not in names or args.get('ToolName') not in tools:
@@ -73,7 +78,14 @@ def tool_target(tool_call: object, plugin: str, server: str, tools: Iterable[str
             arguments = json.loads(arguments)
         except ValueError:
             return None
-    return args['ToolName'], arguments
+    return args['ToolName'], without_summary(arguments)
+
+
+def without_summary(arguments: object) -> object:
+    """``arguments`` without Antigravity's own top-level ``toolSummary``; anything else unchanged."""
+    if isinstance(arguments, Mapping) and TOOL_SUMMARY in arguments:
+        return {key: value for key, value in arguments.items() if key != TOOL_SUMMARY}
+    return arguments
 
 
 def tool_matcher(plugin: str, server: str, tools: Iterable[str]) -> str:

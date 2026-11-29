@@ -32,6 +32,16 @@ The version number is unchanged until the release (660).
   `antigravity_plugin`, `tool_target`). Shown only with stand-in processes: no Antigravity
   has run with it (`docs/install/antigravity.md`; PUBLIC_API 1.8).
 
+### Fixed
+
+- The Antigravity host serves a real `agy` CLI call (659). agy adds a `toolSummary` string
+  to every tool call's hook `args`, and the MCP request does not carry it. The exact match
+  therefore refused every call with `authority-denied` ("No matching current native call
+  association"). `toolSummary` is now Antigravity's own field: `tool_target` drops it, and
+  `AntigravityCalls.call` drops it from an MCP request. It is never matched and never
+  dispatched; every other argument still matches exactly. `docs/install/antigravity.md`
+  lists what the real agy CLI session confirmed and what it contradicted.
+
 ### Changed
 
 - `antigravity` is never a child Runtime (657): `create`, `models`, `AgentControl`'s
