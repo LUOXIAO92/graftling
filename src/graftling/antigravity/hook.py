@@ -76,8 +76,12 @@ def handle(event_name: str, event: object, config: dict, plugin: str, server: st
         print(reason, file=sys.stderr)
         return {'decision': 'deny', 'reason': reason} if pre else {}
     session = event.get('conversationId')
-    if event_name in ('SessionStart', 'Stop'):
-        document = {'operation': 'start' if event_name == 'SessionStart' else 'stop', 'session': session}
+    if event_name == 'SessionStart':
+        # agy gives a native subagent's conversation an empty lastUserInput (659); such a start never
+        # becomes the conversation the host serves.
+        document = {'operation': 'start', 'session': session, 'prompted': event.get('lastUserInput') != ''}
+    elif event_name == 'Stop':
+        document = {'operation': 'stop', 'session': session}
     else:
         target = tool_target(event.get('toolCall'), plugin, server, tools)
         if target is None:

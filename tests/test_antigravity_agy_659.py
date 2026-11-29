@@ -68,7 +68,51 @@ def test_tool_summary_in_the_mcp_arguments_never_reaches_the_feature(standin) ->
     host = standin()
     project, session = host.project, str(uuid.uuid4())
     request = {'action': 'execute', 'feature': 'models', 'arguments': {'runtime': 'claude'}}
+    assert host.hook('SessionStart', agy_event('SessionStart', session, project)) == {}
     assert host.hook('PreToolUse', agy_event('PreToolUse', session, project, request)) == {'decision': 'allow'}
     result = host.call({**request, 'toolSummary': 'List models'})
     assert 'toolSummary' not in str(result['structuredContent']), result
     assert (result['structuredContent'].get('error') or {}).get('code') != 'authority-denied', result
+
+
+# ---------------------------------------------------------------- the native subagent, as real agy runs it
+
+
+def test_a_native_subagent_without_any_parent_marker_is_denied_and_never_served(standin) -> None:
+    """agy's invoke_subagent: its own conversation in the same agy process, the same keys, no root or parent
+    field, an empty lastUserInput (659's real records). Its call is denied at PreToolUse and nothing runs."""
+    host = standin()
+    project, top, sub = host.project, str(uuid.uuid4()), str(uuid.uuid4())
+    assert host.hook('SessionStart', agy_event('SessionStart', top, project)) == {}
+    assert host.hook('SessionStart', agy_event('SessionStart', sub, project, lastUserInput='')) == {}
+    request = {'action': 'execute', 'feature': 'create',
+               'arguments': {'runtime': 'claude', 'instruction': 'Reply with exactly: 659-sub'}}
+    decision = host.hook('PreToolUse', agy_event('PreToolUse', sub, project, request, lastUserInput=''))
+    assert decision['decision'] == 'deny' and 'not the top-level conversation' in decision['reason'], decision
+    assert error_of(host.call(request))['code'] == 'authority-denied'
+    assert host.hook('Stop', stop_event(top, project) | {'fullyIdle': False}) == {}
+    assert host.hook('Stop', stop_event(sub, project) | {'lastUserInput': ''}) == {}
+    assert not list((project / '.agents-control' / 'control' / 'agents').glob('*.json'))
+    # The top-level conversation is still served afterwards.
+    discover = {'action': 'discover'}
+    assert host.hook('PreToolUse', agy_event('PreToolUse', top, project, discover)) == {'decision': 'allow'}
+    assert not host.call(discover)['isError']
+
+
+def test_only_the_first_conversation_of_the_agy_session_is_served(standin) -> None:
+    """Fail closed: a later conversation in the same agy process is denied even with a prompt (the documented
+    limit: start agy again), and so is any call before a prompted SessionStart reached the host."""
+    host = standin()
+    project, first, later = host.project, str(uuid.uuid4()), str(uuid.uuid4())
+    discover = {'action': 'discover'}
+    # A subagent-like start (empty lastUserInput) never becomes the served conversation.
+    assert host.hook('SessionStart', agy_event('SessionStart', first, project, lastUserInput='')) == {}
+    decision = host.hook('PreToolUse', agy_event('PreToolUse', first, project, discover))
+    assert decision['decision'] == 'deny' and 'start it again' in decision['reason'], decision
+    assert host.hook('SessionStart', agy_event('SessionStart', later, project)) == {}
+    assert host.hook('PreToolUse', agy_event('PreToolUse', later, project, discover)) == {'decision': 'allow'}
+    assert not host.call(discover)['isError']
+    other = str(uuid.uuid4())
+    assert host.hook('SessionStart', agy_event('SessionStart', other, project)) == {}
+    decision = host.hook('PreToolUse', agy_event('PreToolUse', other, project, discover))
+    assert decision['decision'] == 'deny' and 'exit agy and start it again' in decision['reason'], decision

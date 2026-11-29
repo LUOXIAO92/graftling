@@ -6,9 +6,11 @@ Antigravity IDE. Back to the [README](../../README.md).
 
 **Status (657, 659, unreleased).** Implemented to Antigravity's documented
 workspace-plugin contract. A real interactive `agy` CLI session on macOS (Task 659)
-confirmed most of that contract. It also showed one difference: agy adds a
-`toolSummary` to the hook's tool arguments. Before 659 that made every call fail with
-`authority-denied`; 659 fixed it. The 2.0 desktop app and the IDE use the same plugin
+confirmed most of that contract. It also showed two differences, both fixed by 659.
+First, agy adds a `toolSummary` to the hook's tool arguments; before 659 that made
+every call fail with `authority-denied`. Second, a native subagent carries no parent
+marker; the host now serves only the agy session's first conversation (see the limit
+under [How a call is verified](#how-a-call-is-verified)). The 2.0 desktop app and the IDE use the same plugin
 files and have not been tried on any machine (implemented to the shared contract, not
 tried). [What a real session must confirm](#what-a-real-session-must-confirm) lists
 each fact and what the agy CLI session showed.
@@ -107,9 +109,18 @@ hooks associate either form; a tool named `subagents` on any other server is lef
   `tools/call` arguments do not carry it. It is Antigravity's own field: it is dropped
   before the arguments are matched, and dropped from an MCP request too, so it never
   reaches a feature. Every other argument must match exactly.
-- An Antigravity subagent (`invoke_subagent`, `/swarm`) is denied at `PreToolUse`
-  (`decision: "deny"` with the reason) when its hook input has a `rootConversationId`
-  other than its `conversationId`, or a `parentConversationId`.
+- The host serves one conversation: the first whose `SessionStart` reached it with the
+  user's prompt (a non-empty `lastUserInput`). Every other conversation's call is denied at
+  `PreToolUse` (`decision: "deny"` with the reason), and so is any call before such a
+  start. This is how an Antigravity subagent (`invoke_subagent`, `/swarm`) is kept out. A
+  real agy session (659) gave it its own conversation in the same agy process, the same
+  hook input keys, an empty `lastUserInput` and no parent marker. A subagent whose hook
+  input has a `rootConversationId` other than its `conversationId`, or a
+  `parentConversationId`, is denied as well.
+- **Limit.** A second conversation of your own in the same agy process is denied too, and
+  so is every call when the first conversation's `SessionStart` did not reach the host
+  (for example when the host started after it). Exit agy and start it again in the
+  project folder.
 - On success `PreToolUse` answers `allow`, which leaves your own approval rules in
   force; it never answers `auto_approve`.
 
@@ -174,6 +185,6 @@ the shared contract, not tried).
 | Hook input on stdin: `conversationId`, `workspacePaths`, `toolCall.name`, `toolCall.args`, `stepIdx`; output on stdout: `PreToolUse` `{decision, reason}` with `allow` delegating to the user's policy and `deny` blocking; `{}` for `PostToolUse` and to allow a `Stop`; a non-zero exit fails open | docs: Lifecycle hooks, Build plugins | Input confirmed, with more: every event has `artifactDirectoryPath`, `conversationId`, `cwd`, `hookEventName`, `lastUserInput`, `modelName`, `transcriptPath` and `workspacePaths`; tool events add `stepIdx` and `toolCall` `{args, id, name}`; `PostToolUse` adds `error` (the tool's error text, empty on success); `Stop` adds `continuationActive`, `error`, `executionNum`, `fullyIdle` and `terminationReason`. `Stop` runs after **every turn** (`terminationReason` `NO_TOOL_CALL`), not only when a session ends. Whether `allow` only defers to the user's policy, and what a non-zero exit does, were not observed |
 | The hook input's `args` equal the MCP `tools/call` arguments | inference; graftling matches them exactly | **Contradicted**: agy adds `toolSummary` (a one-line description of the call) to the hook `args`, and the MCP request did not match them. Before 659 every call was refused with `authority-denied` ("No matching current native call association"). Since 659, `toolSummary` is dropped on both sides; the rest still matches exactly |
 | The process that starts the MCP server also runs the hook commands, as their ancestor | specification D3; not documented | Confirmed: the MCP server and every hook command are direct children of the `agy` process |
-| `rootConversationId` / `parentConversationId` in a subagent's hook input | specification D3; not documented | A top-level conversation's input has neither field. A subagent's input has not been observed yet |
+| `rootConversationId` / `parentConversationId` in a subagent's hook input | specification D3; not documented | **Contradicted**: a native subagent (`invoke_subagent`) ran as its own conversation inside the same agy process, with its own `SessionStart`, `PreToolUse`, `PostToolUse` and `Stop`. Its input has exactly a top-level conversation's keys and no parent marker; it differs only in an empty `lastUserInput`. While it ran, the parent's `Stop` had `fullyIdle: false`. Its host-tool call carried `toolSummary` too. Since 659 the host serves only the agy session's first prompted conversation, so the subagent is denied at `PreToolUse` (see the limit above) |
 | `ANTIGRAVITY_*` variables (`ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`, `ANTIGRAVITY_AGENTAPI_EXE`, `ANTIGRAVITY_SOURCE_METADATA` with a `tool` field in a tool call) | specification D1.2, D3; the documentation names only `ANTIGRAVITY_EXECUTABLE_DATA_DIR` (Sidecars) | In the hook environment the only one is `ANTIGRAVITY_CONVERSATION_ID`. None of the named variables appears there; a model tool call's environment was not observed |
 | `trustedWorkspaces` gates a workspace's hooks | docs: Settings (the CLI's `trustedWorkspaces`); that it gates plugin hooks is the specification's | Not tested: the hooks ran in a workspace the user had been asked to trust, and no untrusted run was tried |

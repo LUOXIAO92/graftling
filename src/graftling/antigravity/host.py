@@ -64,6 +64,19 @@ NO_HOOK = ("No Antigravity hook of graftling's plugin has reached this host, so 
            "directory).")
 
 
+# Real agy (Task 659) gives a native subagent (invoke_subagent) the same hook input as a top-level
+# conversation, with no parent marker, in the same agy process. So the host serves exactly one
+# conversation: the first whose SessionStart reached it with the user's prompt (a subagent's
+# lastUserInput is empty). Every other conversation is denied at PreToolUse, and so is any call before
+# such a start reached the host (fail closed).
+NOT_TOP_LEVEL = ("This conversation is not the top-level conversation this subagents host serves, so its call is "
+                 "not executed. Antigravity marks no native subagent (invoke_subagent), so the host serves only "
+                 "the first conversation of this agy session and denies every other one, a subagent included. If "
+                 "this is a new conversation of your own, exit agy and start it again.")
+NOT_SERVED = ("No top-level conversation has started with this subagents host, so this call is not executed: its "
+              "SessionStart hook did not reach the host. Exit agy and start it again in this folder.")
+
+
 def managed_reason(environment: Mapping[str, str]) -> str | None:
     """Why ``environment`` belongs to a managed child or to a model's tool call; ``None`` when neither.
 
@@ -142,11 +155,15 @@ class AntigravityCalls(NativeCalls):
     The hook (:mod:`graftling.antigravity.hook`) sends these operations over the
     host's authenticated channel, the receiver of which is :meth:`context`:
 
-    - ``{"operation": "start" | "stop", "session"}`` at ``SessionStart`` and ``Stop``:
-      drops the conversation's associations that no MCP request consumed;
+    - ``{"operation": "start", "session", "prompted"}`` at ``SessionStart`` and
+      ``{"operation": "stop", "session"}`` at ``Stop``: drop the conversation's associations
+      that no MCP request consumed. The first start with ``prompted`` (absent counts as
+      true) makes its conversation the one this host serves (:attr:`served`), for the life
+      of the host;
     - ``{"operation": "prepare", "tool", "session", "cwd", "agent", "request"}`` at
-      ``PreToolUse``; ``agent`` is ``None`` for a top-level conversation and names the
-      root or parent conversation of an Antigravity subagent, which is refused;
+      ``PreToolUse``; refused unless ``session`` is the served conversation, since real agy
+      marks no native subagent (659), and refused when ``agent`` names the root or parent
+      conversation of an Antigravity subagent;
     - ``{"operation": "end", "tool", "session", "request"}`` at ``PostToolUse``.
 
     Otherwise as :class:`graftling.claude.NativeCalls`: each MCP request consumes
@@ -163,19 +180,27 @@ class AntigravityCalls(NativeCalls):
         super().__init__(make_call, cwd, tools=tools)
         self.plugin = plugin
 
+    # The one conversation this host serves (see NOT_TOP_LEVEL); set by the first prompted start.
+    served: str | None = None
+
     def context(self, document: dict) -> dict:
         """Serve one authenticated hook operation; this is not a model tool."""
         operation = document.get('operation') if isinstance(document, dict) else None
         if operation in ('start', 'stop'):
-            if set(document) != {'operation', 'session'} or not _session(document['session']):
+            if (not {'operation', 'session'} <= set(document) <= {'operation', 'session', 'prompted'}
+                    or not _session(document['session']) or document.get('prompted', True) not in (True, False)):
                 raise AgentsError('invalid-input', 'Expected one conversation start or stop.')
             with self.lock:
                 self.reached = True
+                bound = operation == 'start' and self.served is None and document.get('prompted', True)
+                if bound:
+                    self.served = document['session']
                 dropped = [native for native in self.prepared + self.queued if native['session'] == document['session']]
                 self.prepared = [native for native in self.prepared if native['session'] != document['session']]
                 self.queued = [native for native in self.queued if native['session'] != document['session']]
             print(time.strftime('%Y-%m-%dT%H:%M:%S%z'), f'subagents-call conversation-{operation}',
-                  f'dropped={len(dropped)}', file=sys.stderr, flush=True)
+                  f'dropped={len(dropped)}' + (' serving=this-conversation' if bound else ''),
+                  file=sys.stderr, flush=True)
             return {operation: True}
         if operation == 'prepare' and isinstance(document, dict) and document.get('agent') is not None:
             with self.lock:
@@ -183,6 +208,14 @@ class AntigravityCalls(NativeCalls):
             raise AgentsError('authority-denied', f"This conversation is an Antigravity subagent of conversation "
                                                   f"{document['agent']!r}. The subagents host serves only the "
                                                   "top-level conversation, so a subagent cannot call it.")
+        if operation == 'prepare' and isinstance(document, dict):
+            with self.lock:
+                self.reached = True
+                served = self.served
+            if document.get('session') != served:
+                print(time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'subagents-call refused: not the served conversation',
+                      file=sys.stderr, flush=True)
+                raise AgentsError('authority-denied', NOT_SERVED if served is None else NOT_TOP_LEVEL)
         if operation == 'prepare' or operation == 'end' and set(document) != {'operation'}:
             return super().context(document)
         raise AgentsError('invalid-input', 'Expected one Antigravity hook operation.')

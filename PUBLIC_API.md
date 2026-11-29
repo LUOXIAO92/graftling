@@ -1231,10 +1231,15 @@ which must hold `channel_file` and `cwd`, and its own plugin, server and tools.
 channel instead of the Claude plugin's: `prepare` at `PreToolUse` with the event's
 `conversationId` as the Session (a canonical UUID), `end` at `PostToolUse`, and
 `start`/`stop` at `SessionStart`/`Stop`, which drop that conversation's unconsumed
-associations. A `prepare` whose event has a `rootConversationId` other than its
-`conversationId`, or a non-empty `parentConversationId`, is an Antigravity subagent's
-and is refused with `authority-denied` saying the host serves only the top-level
-conversation. Before any hook has reached the host, `call` fails with
+associations. `start` carries `prompted`, which is false when the event's `lastUserInput`
+is the empty string. The first `start` with `prompted` (an absent key counts as true)
+makes its conversation the one the host serves, as `AntigravityCalls.served`, for the
+life of the host (659). Any other conversation's `prepare` is refused with
+`authority-denied`. That includes an Antigravity subagent, which real agy marks with no
+field, and also any `prepare` before such a start. A `prepare` whose event has a
+`rootConversationId` other than its `conversationId`, or a non-empty
+`parentConversationId`, is refused as well. Each message says the host serves only the
+top-level conversation, and that the remedy is to start agy again. Before any hook has reached the host, `call` fails with
 `authority-denied` naming workspace trust (`trustedWorkspaces`) and the plugin's
 enablement, written once to stderr (`host.log`). The cwd used is the event's `cwd` when
 present, else the first of its `workspacePaths` inside the project.

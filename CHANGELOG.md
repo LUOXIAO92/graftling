@@ -41,6 +41,14 @@ The version number is unchanged until the release (660).
   `AntigravityCalls.call` drops it from an MCP request. It is never matched and never
   dispatched; every other argument still matches exactly. `docs/install/antigravity.md`
   lists what the real agy CLI session confirmed and what it contradicted.
+- An Antigravity native subagent can no longer use the host (659). In the real agy session,
+  `invoke_subagent` ran as its own conversation inside the same agy process. Its hook input
+  had no `rootConversationId`/`parentConversationId` and an empty `lastUserInput`, so with
+  the fix above it would have been served as a separate root caller. The host now serves
+  only the first conversation whose `SessionStart` reached it with the user's prompt. It
+  denies every other conversation at `PreToolUse`, and any call before that start. A second
+  conversation of your own in the same agy process is denied as well; start agy again.
+  The `start` hook operation carries `prompted` (PUBLIC_API 1.8).
 
 ### Changed
 

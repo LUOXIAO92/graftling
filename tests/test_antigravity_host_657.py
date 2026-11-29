@@ -312,6 +312,8 @@ def test_overlapping_calls_each_end_their_own_and_stop_drops_the_rest(standin) -
     host = standin()
     project, session = host.project, str(uuid.uuid4())
     first, second, third = ({'action': 'discover', 'query': word} for word in ('create', 'wait', 'status'))
+    # The host serves only a conversation whose SessionStart reached it (659).
+    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == {}
     for request in (first, second, third):
         assert host.hook('PreToolUse', tool_event(session, request, workspace=str(project))) == {'decision': 'allow'}
     later, earlier = host.start_call(second), host.start_call(first)
@@ -410,6 +412,7 @@ def test_a_second_host_for_the_project_is_busy(standin) -> None:
     second = standin()
     assert error_of(second.call({'action': 'discover'}))['code'] == 'host-busy'
     session = str(uuid.uuid4())
+    assert first.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(first.project)]}) == {}
     assert first.hook('PreToolUse', tool_event(session, {'action': 'discover'}, workspace=str(first.project))) \
         == {'decision': 'allow'}
 
@@ -486,6 +489,7 @@ def test_wait_takes_the_end_and_it_is_not_queued_again(tmp_path: Path) -> None:
     calls = StandaloneCalls(tmp_path / 'data', tmp_path, {}, {})
     driver = calls.control.drivers['claude'] = Driver()
     session = str(uuid.uuid4())
+    calls.context({'operation': 'start', 'session': session})
     created = associated(calls, session, {'action': 'execute', 'feature': 'create',
                                           'arguments': {'runtime': 'claude', 'instruction': 'work'}})
     agent = created['result']['agent']

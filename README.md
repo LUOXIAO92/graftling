@@ -569,7 +569,9 @@ The table does not cover Windows. There, Claude and Pi children are refused; see
 That session (659, macOS) confirmed the plugin layout, the tool name and that the
 hooks run under the process that starts the server. It also showed that agy adds a
 `toolSummary` to the hook's tool arguments, which refused every call until 659 fixed
-it. The fixed host has not yet run under a real agy. Stand-in processes in place of Antigravity
+it. It also showed that a native subagent's hook input carries no parent marker, so the host
+now serves only the agy session's first conversation ([Known limits](#known-limits)). The
+fixed host has not yet run under a real agy. Stand-in processes in place of Antigravity
 show the generated plugin files, each call's association through the plugin's hooks, the
 refusals (no hook yet, a hook run outside Antigravity's own process or from a model's
 tool call, an Antigravity subagent, a managed child starting the host, a second host),
@@ -653,13 +655,17 @@ After upgrading:
 
 ## Known limits
 
-- Google Antigravity (657) is a host only. `antigravity` as a child Runtime is refused
-  everywhere, and graftling never starts Antigravity in any way. The host follows
-  Antigravity's documented plugin and hook contract and has not run with a real
-  Antigravity: the hook input's field names, the tool's namespaced name, which process
-  starts the MCP server and runs the hooks, and how a subagent's conversation is marked
-  are documentation or specification, not observation
-  ([list](docs/install/antigravity.md#what-a-real-session-must-confirm)). A hook command
+- Google Antigravity (657, 659) is a host only. `antigravity` as a child Runtime is refused
+  everywhere, and graftling never starts Antigravity in any way. One real `agy` CLI
+  session confirmed most of the documented plugin and hook contract and contradicted parts
+  of it ([list](docs/install/antigravity.md#what-a-real-session-must-confirm)).
+- An Antigravity host serves only the first conversation of its agy session. agy gives a
+  native subagent (`invoke_subagent`) the same hook input as a top-level conversation,
+  with no parent marker and in the same process (659). So every other conversation in
+  that agy process is denied at `PreToolUse`: a subagent, and also a new conversation of
+  your own (for example after starting a fresh conversation inside agy). A call is also
+  denied when no conversation's `SessionStart` reached the host. Remedy: exit agy and
+  start it again in the project folder. A hook command
   run from a model's tool call is refused by the host only where it can read the
   caller's environment (macOS, Linux, and not an Apple platform binary); elsewhere only
   the hook command itself refuses it, and a tool call that removes the marker from its
