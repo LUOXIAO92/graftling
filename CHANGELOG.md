@@ -45,10 +45,13 @@ The version number is unchanged until the release (660).
   `invoke_subagent` ran as its own conversation inside the same agy process. Its hook input
   had no `rootConversationId`/`parentConversationId` and an empty `lastUserInput`, so with
   the fix above it would have been served as a separate root caller. The host now serves
-  only the first conversation whose `SessionStart` reached it with the user's prompt. It
-  denies every other conversation at `PreToolUse`, and any call before that start. A second
-  conversation of your own in the same agy process is denied as well; start agy again.
-  The `start` hook operation carries `prompted` (PUBLIC_API 1.8).
+  only the first conversation whose `SessionStart` or `PreToolUse` reached it with the user's
+  prompt. It denies every other conversation at `PreToolUse`, and any unprompted call while
+  none is bound. A `PreToolUse` binds as well because agy can run `SessionStart` before the
+  host listens: in the second real run that start never reached GraphTraj's host, and an
+  earlier draft of this fix then refused every call. A second conversation of your own in
+  the same agy process is denied as well; start agy again. The `start` and `prepare` hook
+  operations carry `prompted` (PUBLIC_API 1.8).
 
 ### Changed
 

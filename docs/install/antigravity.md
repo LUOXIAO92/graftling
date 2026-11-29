@@ -109,18 +109,20 @@ hooks associate either form; a tool named `subagents` on any other server is lef
   `tools/call` arguments do not carry it. It is Antigravity's own field: it is dropped
   before the arguments are matched, and dropped from an MCP request too, so it never
   reaches a feature. Every other argument must match exactly.
-- The host serves one conversation: the first whose `SessionStart` reached it with the
-  user's prompt (a non-empty `lastUserInput`). Every other conversation's call is denied at
-  `PreToolUse` (`decision: "deny"` with the reason), and so is any call before such a
-  start. This is how an Antigravity subagent (`invoke_subagent`, `/swarm`) is kept out. A
-  real agy session (659) gave it its own conversation in the same agy process, the same
-  hook input keys, an empty `lastUserInput` and no parent marker. A subagent whose hook
+- The host serves one conversation: the first whose `SessionStart` or `PreToolUse` reached
+  it with the user's prompt (a non-empty `lastUserInput`). agy can run `SessionStart`
+  before the host listens: in 659's second real run, GraphTraj's host never received it.
+  So the first prompted `PreToolUse` binds the conversation as well. Every other
+  conversation's call is denied at `PreToolUse` (`decision: "deny"` with the reason), and so
+  is a call without a prompt while no conversation is bound.
+- This is how an Antigravity subagent (`invoke_subagent`, `/swarm`) is kept out. Real agy
+  sessions (659) gave it its own conversation in the same agy process, the same hook input
+  keys, an empty `lastUserInput` in every hook, and no parent marker. A subagent whose hook
   input has a `rootConversationId` other than its `conversationId`, or a
   `parentConversationId`, is denied as well.
-- **Limit.** A second conversation of your own in the same agy process is denied too, and
-  so is every call when the first conversation's `SessionStart` did not reach the host
-  (for example when the host started after it). Exit agy and start it again in the
-  project folder.
+- **Limit.** A second conversation of your own in the same agy process is denied too. Exit
+  agy and start it again in the project folder. The binding lasts as long as the host,
+  which is the agy process.
 - On success `PreToolUse` answers `allow`, which leaves your own approval rules in
   force; it never answers `auto_approve`.
 
@@ -185,6 +187,7 @@ the shared contract, not tried).
 | Hook input on stdin: `conversationId`, `workspacePaths`, `toolCall.name`, `toolCall.args`, `stepIdx`; output on stdout: `PreToolUse` `{decision, reason}` with `allow` delegating to the user's policy and `deny` blocking; `{}` for `PostToolUse` and to allow a `Stop`; a non-zero exit fails open | docs: Lifecycle hooks, Build plugins | Input confirmed, with more: every event has `artifactDirectoryPath`, `conversationId`, `cwd`, `hookEventName`, `lastUserInput`, `modelName`, `transcriptPath` and `workspacePaths`; tool events add `stepIdx` and `toolCall` `{args, id, name}`; `PostToolUse` adds `error` (the tool's error text, empty on success); `Stop` adds `continuationActive`, `error`, `executionNum`, `fullyIdle` and `terminationReason`. `Stop` runs after **every turn** (`terminationReason` `NO_TOOL_CALL`), not only when a session ends. Whether `allow` only defers to the user's policy, and what a non-zero exit does, were not observed |
 | The hook input's `args` equal the MCP `tools/call` arguments | inference; graftling matches them exactly | **Contradicted**: agy adds `toolSummary` (a one-line description of the call) to the hook `args`, and the MCP request did not match them. Before 659 every call was refused with `authority-denied` ("No matching current native call association"). Since 659, `toolSummary` is dropped on both sides; the rest still matches exactly |
 | The process that starts the MCP server also runs the hook commands, as their ancestor | specification D3; not documented | Confirmed: the MCP server and every hook command are direct children of the `agy` process |
-| `rootConversationId` / `parentConversationId` in a subagent's hook input | specification D3; not documented | **Contradicted**: a native subagent (`invoke_subagent`) ran as its own conversation inside the same agy process, with its own `SessionStart`, `PreToolUse`, `PostToolUse` and `Stop`. Its input has exactly a top-level conversation's keys and no parent marker; it differs only in an empty `lastUserInput`. While it ran, the parent's `Stop` had `fullyIdle: false`. Its host-tool call carried `toolSummary` too. Since 659 the host serves only the agy session's first prompted conversation, so the subagent is denied at `PreToolUse` (see the limit above) |
+| `SessionStart` runs once the plugin's MCP server is listening | assumed, not documented | **Contradicted**: agy runs the first `SessionStart` while it starts the server. The hook found no live channel and nothing reached GraphTraj's host (659 r2). graftling's host was reached in the same second, by a narrow margin. The hook does not wait, and in the sandbox each host listens about 0.1 s after it starts. So a missed `SessionStart` is harmless: the first prompted `PreToolUse` binds the conversation. Every later hook of the session reached the host |
+| `rootConversationId` / `parentConversationId` in a subagent's hook input | specification D3; not documented | **Contradicted**: a native subagent (`invoke_subagent`) ran as its own conversation inside the same agy process, with its own `SessionStart`, `PreToolUse`, `PostToolUse` and `Stop`. Its input has exactly a top-level conversation's keys and no parent marker; it differs only in an empty `lastUserInput`. While it ran, the parent's `Stop` had `fullyIdle: false`. Its host-tool call carried `toolSummary` too. The same shape appeared in both projects of 659's second run: `lastUserInput` was empty in every subagent hook, and non-empty in every top-level `SessionStart` and `PreToolUse`. Since 659 the host serves only the agy session's first prompted conversation, so the subagent is denied at `PreToolUse` (see the limit above). The second run confirmed it on graftling's host ("not the served conversation") |
 | `ANTIGRAVITY_*` variables (`ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`, `ANTIGRAVITY_AGENTAPI_EXE`, `ANTIGRAVITY_SOURCE_METADATA` with a `tool` field in a tool call) | specification D1.2, D3; the documentation names only `ANTIGRAVITY_EXECUTABLE_DATA_DIR` (Sidecars) | In the hook environment the only one is `ANTIGRAVITY_CONVERSATION_ID`. None of the named variables appears there; a model tool call's environment was not observed |
 | `trustedWorkspaces` gates a workspace's hooks | docs: Settings (the CLI's `trustedWorkspaces`); that it gates plugin hooks is the specification's | Not tested: the hooks ran in a workspace the user had been asked to trust, and no untrusted run was tried |

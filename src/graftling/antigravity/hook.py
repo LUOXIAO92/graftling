@@ -77,8 +77,8 @@ def handle(event_name: str, event: object, config: dict, plugin: str, server: st
         return {'decision': 'deny', 'reason': reason} if pre else {}
     session = event.get('conversationId')
     if event_name == 'SessionStart':
-        # agy gives a native subagent's conversation an empty lastUserInput (659); such a start never
-        # becomes the conversation the host serves.
+        # agy gives a native subagent's conversation an empty lastUserInput in every hook (659); its start
+        # and its PreToolUse (prompted, below) never make it the conversation the host serves.
         document = {'operation': 'start', 'session': session, 'prompted': event.get('lastUserInput') != ''}
     elif event_name == 'Stop':
         document = {'operation': 'stop', 'session': session}
@@ -90,7 +90,7 @@ def handle(event_name: str, event: object, config: dict, plugin: str, server: st
         if pre:
             document = {'operation': 'prepare', 'tool': tool, 'session': session,
                         'cwd': working_directory(event, Path(config['cwd'])), 'agent': subagent_of(event),
-                        'request': request}
+                        'request': request, 'prompted': event.get('lastUserInput') != ''}
         else:
             document = {'operation': 'end', 'tool': tool, 'session': session, 'request': request}
     channel_file = Path(config['channel_file'])

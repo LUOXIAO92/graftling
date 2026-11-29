@@ -66,15 +66,17 @@ NO_HOOK = ("No Antigravity hook of graftling's plugin has reached this host, so 
 
 # Real agy (Task 659) gives a native subagent (invoke_subagent) the same hook input as a top-level
 # conversation, with no parent marker, in the same agy process. So the host serves exactly one
-# conversation: the first whose SessionStart reached it with the user's prompt (a subagent's
-# lastUserInput is empty). Every other conversation is denied at PreToolUse, and so is any call before
-# such a start reached the host (fail closed).
+# conversation: the first whose SessionStart or PreToolUse reached it with the user's prompt (a
+# subagent's lastUserInput is empty in every hook). agy may run SessionStart before the host listens
+# (659 r2), so a PreToolUse binds as well. Every other conversation is denied at PreToolUse, and so is an
+# unprompted call while nothing is bound (fail closed).
 NOT_TOP_LEVEL = ("This conversation is not the top-level conversation this subagents host serves, so its call is "
                  "not executed. Antigravity marks no native subagent (invoke_subagent), so the host serves only "
                  "the first conversation of this agy session and denies every other one, a subagent included. If "
                  "this is a new conversation of your own, exit agy and start it again.")
-NOT_SERVED = ("No top-level conversation has started with this subagents host, so this call is not executed: its "
-              "SessionStart hook did not reach the host. Exit agy and start it again in this folder.")
+NOT_SERVED = ("No top-level conversation has reached this subagents host yet, and this call carries no user prompt "
+              "(lastUserInput is empty, as for a native subagent), so it is not executed. Call the tool from your "
+              "own conversation; if this is your own conversation, exit agy and start it again in this folder.")
 
 
 def managed_reason(environment: Mapping[str, str]) -> str | None:
@@ -157,13 +159,15 @@ class AntigravityCalls(NativeCalls):
 
     - ``{"operation": "start", "session", "prompted"}`` at ``SessionStart`` and
       ``{"operation": "stop", "session"}`` at ``Stop``: drop the conversation's associations
-      that no MCP request consumed. The first start with ``prompted`` (absent counts as
-      true) makes its conversation the one this host serves (:attr:`served`), for the life
-      of the host;
-    - ``{"operation": "prepare", "tool", "session", "cwd", "agent", "request"}`` at
+      that no MCP request consumed;
+    - ``{"operation": "prepare", "tool", "session", "cwd", "agent", "request", "prompted"}`` at
       ``PreToolUse``; refused unless ``session`` is the served conversation, since real agy
       marks no native subagent (659), and refused when ``agent`` names the root or parent
       conversation of an Antigravity subagent;
+    - the first ``start`` or ``prepare`` with ``prompted`` (an absent key counts as true)
+      makes its conversation the one this host serves (:attr:`served`), for the life of
+      the host. ``prompted`` is false when the hook input's ``lastUserInput`` is empty, as
+      in every hook of a native subagent;
     - ``{"operation": "end", "tool", "session", "request"}`` at ``PostToolUse``.
 
     Otherwise as :class:`graftling.claude.NativeCalls`: each MCP request consumes
@@ -180,7 +184,7 @@ class AntigravityCalls(NativeCalls):
         super().__init__(make_call, cwd, tools=tools)
         self.plugin = plugin
 
-    # The one conversation this host serves (see NOT_TOP_LEVEL); set by the first prompted start.
+    # The one conversation this host serves (see NOT_TOP_LEVEL); set by the first prompted start or prepare.
     served: str | None = None
 
     def context(self, document: dict) -> dict:
@@ -209,9 +213,20 @@ class AntigravityCalls(NativeCalls):
                                                   f"{document['agent']!r}. The subagents host serves only the "
                                                   "top-level conversation, so a subagent cannot call it.")
         if operation == 'prepare' and isinstance(document, dict):
+            prompted = document.pop('prompted', True)
+            if prompted not in (True, False):
+                raise AgentsError('invalid-input', 'Expected one native per-call context.')
             with self.lock:
                 self.reached = True
+                # The first prompted PreToolUse binds too: agy may run SessionStart before this host
+                # listens (659 r2, GraphTraj's host), so that start never reaches it.
+                bound = self.served is None and prompted and _session(document.get('session'))
+                if bound:
+                    self.served = document['session']
                 served = self.served
+            if bound:
+                print(time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'subagents-call conversation-prepare serving=this-conversation',
+                      file=sys.stderr, flush=True)
             if document.get('session') != served:
                 print(time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'subagents-call refused: not the served conversation',
                       file=sys.stderr, flush=True)

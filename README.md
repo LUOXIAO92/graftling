@@ -663,9 +663,10 @@ After upgrading:
   native subagent (`invoke_subagent`) the same hook input as a top-level conversation,
   with no parent marker and in the same process (659). So every other conversation in
   that agy process is denied at `PreToolUse`: a subagent, and also a new conversation of
-  your own (for example after starting a fresh conversation inside agy). A call is also
-  denied when no conversation's `SessionStart` reached the host. Remedy: exit agy and
-  start it again in the project folder. A hook command
+  your own (for example after starting a fresh conversation inside agy). Remedy: exit agy
+  and start it again in the project folder. The host serves the first conversation whose
+  `SessionStart` or `PreToolUse` reached it with the user's prompt. agy can run
+  `SessionStart` before the host listens, and a subagent's hooks carry no prompt. A hook command
   run from a model's tool call is refused by the host only where it can read the
   caller's environment (macOS, Linux, and not an Apple platform binary); elsewhere only
   the hook command itself refuses it, and a tool call that removes the marker from its
