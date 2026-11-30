@@ -139,14 +139,15 @@ comes first:
   call is cancelled or the client disconnects, the notices return to pending.
 - When the conversation is idle—its turn has ended (`Stop`) and none of its calls is
   prepared or running—the host pushes the pending notices into it with
-  `agentapi send-message <conversationId> <notices>`, which starts a model turn. Notices
-  that arrive during a turn go together in one message after that turn's `Stop`.
+  `agentapi send-message <conversationId> <notices>`, which is expected to start a model
+  turn (not yet observed in a real session). Notices that arrive during a turn go
+  together in one message after that turn's `Stop`.
 
 The push goes only to the conversation the host serves; nothing is sent before one is
-bound, to a native subagent or another conversation, or after the host starts stopping.
-The host keeps the `ANTIGRAVITY_*` variables and `PATH` that Antigravity started it with
-for this command only; children still receive none. It runs `ANTIGRAVITY_AGENTAPI_EXE`
-when that names a file, else `agentapi` on that `PATH`. Only exit code 0 marks the
+bound, to a native subagent or another conversation, and no new push starts once the host
+begins stopping. The host keeps the `ANTIGRAVITY_*` variables and `PATH` that Antigravity
+started it with for this command only; children still receive none. It runs
+`ANTIGRAVITY_AGENTAPI_EXE` when that names a file, else `agentapi` on that `PATH`. Only exit code 0 marks the
 notices delivered. If `agentapi` is not found, takes longer than 30 seconds or exits
 non-zero, the notices go back to pending and `host.log` gets one
 `subagents-notice push failed` line naming the reason (never a variable's value); they
@@ -211,8 +212,9 @@ CLI on macOS behaved as described below; the 2.0 app and the IDE have not been t
   `ANTIGRAVITY_CONVERSATION_ID`; `ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`,
   `ANTIGRAVITY_AGENTAPI_EXE`, and `ANTIGRAVITY_SOURCE_METADATA` did not appear there. The
   MCP server's own environment, from which the host takes `agentapi` and its variables for
-  the [notice push](#notices), has not been observed. A model tool call's environment—where graftling expects `ANTIGRAVITY_SOURCE_METADATA` with
-  a `tool` field—has not been observed. Children never receive any `ANTIGRAVITY_*`
+  the [notice push](#notices), has not been observed. A model tool call's
+  environment—where graftling expects `ANTIGRAVITY_SOURCE_METADATA` with a `tool`
+  field—has not been observed. Children never receive any `ANTIGRAVITY_*`
   variable either way ([Refusals](#refusals)).
 
 ## Troubleshooting

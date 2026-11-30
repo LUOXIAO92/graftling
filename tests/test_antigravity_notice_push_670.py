@@ -18,7 +18,7 @@ import pytest
 
 import graftling
 import graftling.antigravity
-from graftling import AgentsError
+from graftling import AgentsError, notice_text
 from graftling.antigravity import AgentapiEnvironment, NoticePush
 from graftling.antigravity.host import StandaloneCalls
 from posix_only import require_posix
@@ -72,7 +72,7 @@ def hosted(tmp_path: Path):
 
     def build(agentapi: AgentapiEnvironment) -> tuple[StandaloneCalls, Driver]:
         """One backend whose Claude children are the test's ``Driver``."""
-        calls =StandaloneCalls(tmp_path / 'data', tmp_path, {}, {}, agentapi)
+        calls = StandaloneCalls(tmp_path / 'data', tmp_path, {}, {}, agentapi)
         driver = calls.control.drivers['claude'] = Driver()
         built.append(calls)
         return calls, driver
@@ -97,23 +97,58 @@ def open_notices(calls: StandaloneCalls) -> list[str]:
     return [identity for identity, document in calls.documents.items() if calls.control.notice_open(document)]
 
 
-def test_an_idle_served_conversation_gets_its_notice_pushed_once(hosted, agentapi: Path) -> None:
+def expected_text(calls: StandaloneCalls, identity: str) -> str:
+    """The ``notice_text`` of one queued notice, built from its core document as the host builds it."""
+    event   = calls.documents[identity]
+    message = event['body'] or (event.get('error') or {}).get('message') or event['outcome']
+    return notice_text({'alias': event['agent'], 'event': event['outcome'], 'message': message,
+                        'execution': event['execution'], 'request': event.get('request')})
+
+
+# The end outcomes the core records (ExecutionEvents.finished); a wait's timed_out is a result flag, not an end.
+@pytest.mark.parametrize('outcome', ['completed', 'failed', 'interrupted'])
+def test_an_idle_served_conversation_gets_its_notice_pushed_once(hosted, agentapi: Path, outcome: str) -> None:
     """A child ending after the turn's Stop is sent to the served conversation and settled; no result repeats it."""
     calls, driver = hosted(private(agentapi))
     session = str(uuid.uuid4())
     calls.context({'operation': 'start', 'session': session})
     agent = turn(calls, session, CREATE)['result']['agent']
     stop(calls, session)
-    driver.end(agent)
+    driver.runs[agent].events.finished(outcome, last_message='done',
+                                       error={'code': 'stand-in', 'message': 'broke'} if outcome == 'failed' else None)
 
     until(lambda: sent(agentapi))
     until(lambda: not open_notices(calls))
     [call] = sent(agentapi)
     assert call['argv'][:2] == ['send-message', session] and len(call['argv']) == 3
-    assert call['argv'][2].splitlines()[0].startswith(f'[Graftling notice from {agent} · completed')
+    assert call['argv'][2].splitlines()[0].startswith(f'[Graftling notice from {agent} · {outcome}')
+    assert [call['argv'][2]] == [expected_text(calls, identity) for identity in calls.documents]
     assert call['env'] == {'ANTIGRAVITY_AGENTAPI_EXE': str(agentapi / 'agentapi'), 'ANTIGRAVITY_CSRF_TOKEN': TOKEN,
                            'ANTIGRAVITY_LS_ADDRESS': '127.0.0.1:9'}
 
+    assert 'main_notices' not in turn(calls, session, DISCOVER)
+    stop(calls, session)
+    time.sleep(0.5)
+    assert len(sent(agentapi)) == 1
+
+
+def test_a_native_request_of_an_idle_conversations_child_is_pushed_once(hosted, agentapi: Path) -> None:
+    """A child's native request (request_notices) while the served conversation is idle is sent and settled."""
+    calls, driver = hosted(private(agentapi))
+    session = str(uuid.uuid4())
+    calls.context({'operation': 'start', 'session': session})
+    agent = turn(calls, session, CREATE)['result']['agent']
+    stop(calls, session)
+    driver.runs[agent].events.request({'request_token': 'tok-1', 'request_id': 1, 'method': 'claude/can_use_tool',
+                                       'params': {'tool_name': 'Bash', 'input': {'command': 'ls'}}})
+
+    until(lambda: sent(agentapi))
+    until(lambda: not open_notices(calls))
+    [identity] = calls.documents
+    assert identity.endswith(':request:tok-1')
+    [call] = sent(agentapi)
+    assert call['argv'] == ['send-message', session, expected_text(calls, identity)]
+    assert call['argv'][2].splitlines()[0].startswith(f'[Graftling notice from {agent} · request')
     assert 'main_notices' not in turn(calls, session, DISCOVER)
     stop(calls, session)
     time.sleep(0.5)
@@ -234,6 +269,77 @@ def test_a_failed_push_gives_every_notice_back_to_the_next_result(
     assert [notice['event']['alias'] for notice in carried] == [agent]
     assert 'main_notices' not in turn(calls, session, DISCOVER)
     assert open_notices(calls) == []
+
+
+def failure_logged(capsys: pytest.CaptureFixture, log: list[str], text: str) -> bool:
+    """Whether the captured stderr so far holds ``text``."""
+    log.append(capsys.readouterr().err)
+    return text in ''.join(log)
+
+
+def test_notice_text_the_system_cannot_pass_is_given_back_and_the_push_goes_on(
+    hosted, agentapi: Path, capsys: pytest.CaptureFixture,
+) -> None:
+    """A NUL in a child's message fails that push only: the next result carries it once, a later push works."""
+    calls, driver = hosted(private(agentapi))
+    session = str(uuid.uuid4())
+    calls.context({'operation': 'start', 'session': session})
+    first = turn(calls, session, CREATE)['result']['agent']
+    stop(calls, session)
+    driver.runs[first].events.finished('completed', last_message='half\x00done')
+
+    log: list[str] = []
+    until(lambda: failure_logged(capsys, log, 'subagents-notice push failed: agentapi could not be started (ValueError)'))
+    assert sent(agentapi) == [] and TOKEN not in ''.join(log)
+    carried = turn(calls, session, DISCOVER)['main_notices']
+    assert [notice['event']['alias'] for notice in carried] == [first]
+    assert 'main_notices' not in turn(calls, session, DISCOVER)
+
+    second = turn(calls, session, {**CREATE, 'arguments': {**CREATE['arguments'], 'instruction': 'more'}})['result']['agent']
+    stop(calls, session)
+    driver.end(second)
+    until(lambda: sent(agentapi))
+    assert sent(agentapi)[0]['argv'][2].startswith(f'[Graftling notice from {second} ')
+
+
+@pytest.mark.parametrize('raising', ['settle', 'requeue'])
+def test_a_raising_settle_or_requeue_is_logged_and_the_push_goes_on(
+    hosted, agentapi: Path, capsys: pytest.CaptureFixture, raising: str,
+) -> None:
+    """An exception from the consumer's settle requeues the notice; one from requeue is logged; later pushes work."""
+    calls, driver = hosted(private(agentapi))
+    push = calls.push
+    kept = getattr(push, raising)
+
+    def broken(session: str, notices: list[dict]) -> None:
+        """Fail as a consumer's queue operation might."""
+        raise RuntimeError('stand-in queue failure')
+
+    setattr(push, raising, broken)
+    if raising == 'requeue':
+        (agentapi / 'mode').write_text('fail', encoding='utf-8')
+    session = str(uuid.uuid4())
+    calls.context({'operation': 'start', 'session': session})
+    first = turn(calls, session, CREATE)['result']['agent']
+    stop(calls, session)
+    driver.end(first)
+
+    log: list[str] = []
+    expected = ('subagents-notice push failed: RuntimeError while pushing; 1 kept' if raising == 'settle' else
+                'subagents-notice push failed: agentapi send-message exited with code 3; requeue failed (RuntimeError)')
+    until(lambda: failure_logged(capsys, log, expected))
+    with calls.lock:
+        assert calls.idle()
+        assert [notice['event']['alias'] for notice in calls.queue.get(session, [])] == (
+            [first] if raising == 'settle' else [])
+
+    setattr(push, raising, kept)
+    (agentapi / 'mode').unlink(missing_ok=True)
+    second = turn(calls, session, {**CREATE, 'arguments': {**CREATE['arguments'], 'instruction': 'more'}})['result']['agent']
+    stop(calls, session)
+    driver.end(second)
+    until(lambda: len(sent(agentapi)) == 2)
+    assert sent(agentapi)[1]['argv'][2].startswith(f'[Graftling notice from {second} ')
 
 
 def test_the_kept_environment_never_shows_its_values() -> None:

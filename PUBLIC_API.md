@@ -1250,10 +1250,11 @@ or `prepare` to its `stop` (agy runs `Stop` after every turn); `turn_changes` co
 hooks that set it, and other conversations' hooks change neither. `idle()`, called with
 `lock` held, is true when a conversation is served, its turn is not running and none of its
 calls is prepared or running. Its `stop` pokes `AntigravityCalls.push`, the
-`NoticePush` registered on it, if any (670, unreleased). Before any hook has reached the host, `call` fails with
-`authority-denied` naming workspace trust (`trustedWorkspaces`) and the plugin's
-enablement, written once to stderr (`host.log`). The cwd used is the event's `cwd` when
-present, else the first of its `workspacePaths` inside the project.
+`NoticePush` registered on it, if any (670, unreleased). Before any hook has reached
+the host, `call` fails with `authority-denied` naming workspace trust
+(`trustedWorkspaces`) and the plugin's enablement, written once to stderr
+(`host.log`). The cwd used is the event's `cwd` when present, else the first of its
+`workspacePaths` inside the project.
 
 **Who may call the channel.** `verify_hook_caller(pid, parent, started)` accepts the
 hook's process only when `parent` (the server's parent at start) is alive and was not
@@ -1297,13 +1298,18 @@ and `PATH` of `environment`; its `repr` names them without values.
 send-message [--title=<title>] <recipient> <content>` with the host's current
 environment plus the kept variables and no standard stream of the host, and returns
 `None` on exit code 0, else a short reason without values. The executable is
-`ANTIGRAVITY_AGENTAPI_EXE` when that names a file, else `agentapi` on the kept `PATH`.
+`ANTIGRAVITY_AGENTAPI_EXE` when that names a file, else `agentapi` on the kept `PATH`;
+on Windows a `.bat` or `.cmd` file counts as not found, since `cmd.exe` would parse the
+notice text. An argument the system cannot pass (a NUL character) is a failure too.
 `NoticePush(calls, agentapi, claim, settle, requeue, *, title=None, timeout=30.0)`
 registers itself as `calls.push` and runs one attempt per `poke()` on its own thread:
 while `calls.idle()`, under `calls.lock`, `claim(session)` takes the served
 conversation's pending notices (dicts with `id` and `text`); after the command,
 `settle(session, notices)` or `requeue(session, notices)` gets them, without the lock.
-`close()` stops it: from then on no `agentapi` is started. A host built on
+Any exception after the claim, from `settle` or `requeue` too, is a failed push: the
+notices go back (unless `requeue` itself raised), the line is written, and the push keeps
+serving pokes. `close()` stops it: no new attempt starts after it, and one already
+sending finishes on its own. A host built on
 `AntigravityCalls` (GraphTraj's) supplies its own queue's three operations and pokes
 the push when it queues a notice for the served conversation.
 
