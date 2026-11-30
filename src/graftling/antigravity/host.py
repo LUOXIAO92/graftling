@@ -52,11 +52,12 @@ from graftling.shutdown import exit_if_owned_unconfirmed, stop_owned
 from graftling.stdio import use_utf8_stdio
 from graftling.tool import TOOL_NAME
 from .handshake import (
-    AgentapiHandshake, default_gemini_config_dir, register_agentapi, remove_sidecar, run_sidecar, sidecar_id,
-    sidecar_material,
+    SCRIPT_NAME, AgentapiHandshake, default_gemini_config_dir, register_agentapi, registration_command,
+    remove_registration_script, remove_sidecar, run_sidecar, sidecar_id, sidecar_material,
 )
 from .plugin import antigravity_plugin, shell_command, without_summary
 from .push import AgentapiEnvironment, NoticePush
+from .register_script import KEPT, TOOK
 
 # The plugin's name and its mcp_config.json server key: Antigravity names the
 # server graftling_graftling and the tool mcp_graftling_graftling_subagents.
@@ -418,6 +419,25 @@ def host_command(operation: str, project: Path, config: Path | None = None, modu
     return [sys.executable, '-P', '-m', module, operation, '--project', str(project), *named]
 
 
+def plugin_directory(project: Path) -> Path:
+    """``<project>/.agents/plugins/graftling``."""
+    return Path(os.path.abspath(project)) / '.agents' / 'plugins' / PLUGIN
+
+
+def guided_command(project: Path, config: Path) -> list[str]:
+    """The command the hooks guide the served conversation to run.
+
+    The plugin's stdlib-only ``register_agentapi.py`` under
+    :func:`graftling.antigravity.registration_interpreter` (``/usr/bin/python3``
+    first), which the standard sandbox runs; ``register-agentapi`` of this host
+    module when the plugin has no such script (written by an older version).
+    """
+    plugin = plugin_directory(project)
+    if (plugin / SCRIPT_NAME).is_file():
+        return registration_command(plugin, config)
+    return host_command('register-agentapi', project, config)
+
+
 def project_configuration(project: Path, config: Path | None = None) -> Path:
     """The host configuration of ``project``: ``config`` when given, else where ``configuration --write`` puts it."""
     if config is not None:
@@ -465,7 +485,7 @@ def configuration_material(project: Path, *, write: bool = False, gemini_config_
     if sidecar and os.name != 'nt':
         material.update(sidecar_material(gemini_config_dir or default_gemini_config_dir(),
                                          sidecar_id(PLUGIN, project), host_command('sidecar', project, config),
-                                         project))
+                                         f'graftling subagents host: hands agentapi to the host of {project}'))
     return material
 
 
@@ -525,7 +545,7 @@ def serve(config_file: Path) -> None:
         return
     started = time.time()
     if os.name != 'nt':
-        calls.register_command = host_command('register-agentapi', cwd, config_file.absolute())
+        calls.register_command = guided_command(cwd, config_file.absolute())
 
     def authenticate(pid: int) -> None:
         """Accept only a hook Antigravity ran, from the process that started this host."""
@@ -626,8 +646,7 @@ def register_main(channel_file: Path) -> int:
     except Exception as error:  # noqa: BLE001 - a clear line, never a traceback that might hold a value
         print(f'register-agentapi failed: operation-failed: {type(error).__name__}', file=sys.stderr)
         return 1
-    print('register-agentapi: the subagents host ' + ('took agentapi; it pushes notices into the served '
-                                                      'conversation now.' if taken else 'already holds agentapi.'))
+    print(TOOK if taken else KEPT)
     return 0
 
 
@@ -672,6 +691,7 @@ def main() -> None:
     if options.operation == 'uninstall':
         removed = remove_sidecar(options.gemini_config_dir or default_gemini_config_dir(),
                                  sidecar_id(PLUGIN, options.project))
+        removed += remove_registration_script(plugin_directory(options.project))
         print(json.dumps(removed, ensure_ascii=False, indent=2))
         return
     try:

@@ -16,6 +16,10 @@ __getattr__ = _lazy_names({
     'run_sidecar': ('graftling.antigravity.handshake', 'run_sidecar'),
     'handshake_paths': ('graftling.antigravity.handshake', 'handshake_paths'),
     'lock_byte': ('graftling.antigravity.handshake', 'lock_byte'),
+    'registration_command': ('graftling.antigravity.handshake', 'registration_command'),
+    'registration_interpreter': ('graftling.antigravity.handshake', 'registration_interpreter'),
+    'registration_script': ('graftling.antigravity.handshake', 'registration_script'),
+    'remove_registration_script': ('graftling.antigravity.handshake', 'remove_registration_script'),
     'executable_problem': ('graftling.antigravity.push', 'executable_problem'),
     'temporary_directories': ('graftling.antigravity.push', 'temporary_directories'),
     'sidecar_id': ('graftling.antigravity.handshake', 'sidecar_id'),
@@ -27,4 +31,5 @@ __getattr__ = _lazy_names({
 __all__ = ['AntigravityCalls', 'verify_hook_caller', 'antigravity_plugin', 'tool_target', 'AgentapiEnvironment',
            'NoticePush', 'AgentapiHandshake', 'register_agentapi', 'run_sidecar', 'handshake_paths', 'sidecar_id',
            'sidecar_material', 'remove_sidecar', 'default_gemini_config_dir', 'lock_byte', 'executable_problem',
-           'temporary_directories']
+           'temporary_directories', 'registration_command', 'registration_interpreter', 'registration_script',
+           'remove_registration_script']

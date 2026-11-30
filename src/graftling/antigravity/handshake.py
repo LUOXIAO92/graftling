@@ -54,20 +54,24 @@ import json
 import os
 from pathlib import Path
 import select
-import stat
+import shutil
 import sys
 import threading
 import time
 from typing import TYPE_CHECKING, Iterable, Mapping
 from uuid import UUID
 
-from graftling.child_env import is_antigravity_name
 from graftling.claude.host import live_channel
 from graftling.claude.plugin import _existing_document, write_text_atomically
 from graftling.process import process_alive, process_ancestors
 from graftling.tool import AgentsError
 from . import push as _push
+from . import register_script as _script
 from .push import AgentapiEnvironment
+from .register_script import (  # noqa: F401 - one source of the protocol, re-exported
+    CALLER_ONLY, CONTENT_KEYS, CONVERSATION, EXCHANGE_TIMEOUT, NONCE_HIGH, NONCE_LOW, SUFFIXES, handshake_paths,
+    handshake_variables, lock_byte,
+)
 
 if os.name != 'nt':
     import fcntl
@@ -75,38 +79,9 @@ if os.name != 'nt':
 if TYPE_CHECKING:
     from .push import NoticePush
 
-# The suffixes of the handshake's lock file, request FIFO and reply FIFO beside the channel file.
-SUFFIXES = ('.agentapi-lock', '.agentapi-in', '.agentapi-out')
-# The caller's step, not the transport: these variables are never registered.
-CALLER_ONLY = frozenset({'ANTIGRAVITY_CONVERSATION_ID', 'ANTIGRAVITY_SOURCE_METADATA'})
-CONVERSATION = 'ANTIGRAVITY_CONVERSATION_ID'
+REQUEST_KEYS = frozenset({'nonce', *CONTENT_KEYS})
 # A request line longer than this is dropped, up to its newline.
 REQUEST_LIMIT = 1 << 16
-# The range of a request's lock byte: byte 0 is the exchange lock.
-NONCE_LOW, NONCE_HIGH = 1 << 32, 1 << 62
-EXCHANGE_TIMEOUT = 10.0
-CONTENT_KEYS = ('host', 'conversation', 'replace', 'variables')
-REQUEST_KEYS = frozenset({'nonce', *CONTENT_KEYS})
-
-
-def handshake_paths(channel_file: Path) -> tuple[Path, Path, Path]:
-    """Return the lock file, request FIFO and reply FIFO of the host that publishes ``channel_file``."""
-    channel_file = Path(channel_file)
-    return tuple(channel_file.with_name(channel_file.name + suffix) for suffix in SUFFIXES)
-
-
-def handshake_variables(environment: Mapping[str, str]) -> dict[str, str]:
-    """The variables a registration passes: ``ANTIGRAVITY_*`` but the caller's own step, and ``PATH``."""
-    return {name: value for name, value in environment.items()
-            if is_antigravity_name(name) and name.upper() not in CALLER_ONLY or name.upper() == 'PATH'}
-
-
-def lock_byte(request: Mapping[str, object]) -> int:
-    """The byte a request's caller locks: derived from ``host``, ``conversation``, ``replace`` and ``variables``."""
-    canonical = json.dumps({key: request[key] for key in CONTENT_KEYS}, sort_keys=True, separators=(',', ':'),
-                           ensure_ascii=True)
-    digest = hashlib.sha256(canonical.encode('ascii')).digest()
-    return NONCE_LOW + int.from_bytes(digest[:8], 'big') % (NONCE_HIGH - NONCE_LOW)
 
 
 def _log(line: str) -> None:
@@ -298,47 +273,6 @@ def _conversation(value: object) -> bool:
         return False
 
 
-def _open_private(path: Path, flags: int, kind: int) -> int:
-    """Open ``path`` without following a link; refuse the descriptor unless it is of ``kind``, ours and 0600."""
-    try:
-        descriptor = os.open(path, flags | os.O_NOFOLLOW)
-    except FileNotFoundError:
-        raise AgentsError('host-unavailable', f'{path} is missing: the subagents host of this project is not '
-                                              'running, or it does not take an agentapi handshake.') from None
-    except OSError as error:
-        if error.errno == errno.ENXIO:
-            raise AgentsError('host-unavailable', 'The subagents host does not read its handshake; it is not '
-                                                  'running.') from None
-        if error.errno == errno.ELOOP:
-            raise AgentsError('authority-denied', f'{path} is a link, so nothing was written to it.') from None
-        raise
-    metadata = os.fstat(descriptor)
-    if (stat.S_IFMT(metadata.st_mode) != kind or metadata.st_uid != os.getuid()
-            or metadata.st_mode & 0o077):
-        os.close(descriptor)
-        raise AgentsError('authority-denied', f'{path} is not a mode 0600 entry of this user that the subagents '
-                                              'host made, so nothing was written to it.')
-    return descriptor
-
-
-def _lock(descriptor: int, start: int, deadline: float) -> None:
-    """Take the record lock on byte ``start``, waiting until ``deadline`` while another exchange holds it."""
-    while True:
-        try:
-            fcntl.lockf(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, start)
-            return
-        except OSError as error:
-            if error.errno not in (errno.EACCES, errno.EAGAIN):
-                raise AgentsError('operation-failed', "The system refused a record lock on the handshake's lock "
-                                                      f'file ({_errno_name(error)}); the agentapi handshake needs '
-                                                      'one, and this environment (a sandbox?) does not allow '
-                                                      'it.') from None
-            if time.monotonic() >= deadline:
-                raise AgentsError('operation-failed', 'Another agentapi handshake holds the host; try '
-                                                      'again.') from None
-            time.sleep(0.05)
-
-
 def register_agentapi(
     channel_file: Path,
     environment: Mapping[str, str] | None = None,
@@ -347,6 +281,11 @@ def register_agentapi(
     timeout: float = EXCHANGE_TIMEOUT,
 ) -> bool:
     """Register this process's ``agentapi`` environment with the live host that publishes ``channel_file``.
+
+    The caller side lives in :mod:`graftling.antigravity.register_script`
+    (standard library only), which ``configuration --write`` also copies into
+    the workspace plugin; this runs its ``register`` and raises its failures as
+    :class:`AgentsError`.
 
     Parameters
     ----------
@@ -377,80 +316,10 @@ def register_agentapi(
         record lock, any other system error (named by its ``errno``) or no
         answer in time.
     """
-    if os.name == 'nt':
-        raise AgentsError('unsupported-platform', 'The agentapi handshake uses POSIX FIFOs; Windows has none.')
-    environment = os.environ if environment is None else environment
-    variables = handshake_variables(environment)
-    missing = AgentapiEnvironment(variables).missing()
-    if missing:
-        raise AgentsError('invalid-input', f"This environment lacks {', '.join(missing)}: run the command where "
-                                           "Antigravity gives them (a conversation's run_command or a Sidecar).")
-    endpoint = live_channel(Path(channel_file))
-    if endpoint is None:
-        raise AgentsError('host-unavailable', f'No live subagents host publishes {channel_file}: open the project '
-                                              'in Antigravity first.')
-    lock, request, reply = handshake_paths(channel_file)
-    conversation = next((value for name, value in environment.items() if name.upper() == CONVERSATION), None)
-    document = {'host': endpoint['address'], 'conversation': conversation, 'replace': replace,
-                'variables': variables}
-    nonce = lock_byte(document)
-    deadline = time.monotonic() + timeout
-    descriptors: list[int] = []
-    step = 'opening its lock file'
     try:
-        descriptors.append(_open_private(lock, os.O_RDWR, stat.S_IFREG))
-        step = 'locking'
-        _lock(descriptors[0], 0, deadline)
-        _lock(descriptors[0], nonce, deadline)
-        step = 'opening its reply FIFO'
-        descriptors.append(_open_private(reply, os.O_RDONLY | os.O_NONBLOCK, stat.S_IFIFO))
-        step = 'opening its request FIFO'
-        writer = _open_private(request, os.O_WRONLY | os.O_NONBLOCK, stat.S_IFIFO)
-        step = 'writing the request'
-        try:
-            os.set_blocking(writer, True)
-            data = b'\n' + json.dumps({'nonce': nonce, **document}).encode() + b'\n'
-            while data:
-                data = data[os.write(writer, data):]
-        finally:
-            os.close(writer)
-        step = 'reading the reply'
-        answer = _reply(descriptors[1], nonce, deadline)
-    except OSError as error:
-        raise AgentsError('operation-failed', f'The agentapi handshake failed while {step}: '
-                                              f'{_errno_name(error)}.') from None
-    finally:
-        for descriptor in reversed(descriptors):
-            os.close(descriptor)
-    if 'error' in answer:
-        raise AgentsError(answer['error'].get('code', 'operation-failed'), answer['error'].get('message', ''))
-    return answer['registered'] is True
-
-
-def _reply(descriptor: int, nonce: int, deadline: float) -> dict:
-    """Read reply lines until the one for ``nonce``; raise when ``deadline`` passes first.
-
-    A FIFO whose writer is closed reads as ended at once (``select`` would not
-    wait), so an empty read sleeps briefly instead.
-    """
-    pending = b''
-    while time.monotonic() < deadline:
-        try:
-            chunk = os.read(descriptor, 4096)
-        except BlockingIOError:
-            chunk = b''
-        pending += chunk
-        while b'\n' in pending:
-            line, pending = pending.split(b'\n', 1)
-            try:
-                answer = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(answer, dict) and answer.get('nonce') == nonce:
-                return answer
-        if not chunk:
-            time.sleep(0.02)
-    raise AgentsError('operation-failed', 'The subagents host did not answer the agentapi handshake in time.')
+        return _script.register(channel_file, environment, replace=replace, timeout=timeout)
+    except _script.HandshakeError as error:
+        raise AgentsError(error.code, error.message) from None
 
 
 def run_sidecar(
@@ -503,6 +372,44 @@ def run_sidecar(
     return 0
 
 
+# ---------------------------------------------------------------- the registration script in the workspace plugin
+
+# The file name of the stdlib-only registration script in a host's workspace plugin directory.
+SCRIPT_NAME = 'register_agentapi.py'
+
+
+def registration_script() -> str:
+    """The text of :mod:`graftling.antigravity.register_script`, which the plugin carries unchanged."""
+    return Path(_script.__file__).read_text(encoding='utf-8')
+
+
+def registration_interpreter() -> str:
+    """The Python the guided command runs: ``/usr/bin/python3`` when executable, else ``python3`` on ``PATH``, else this one.
+
+    The standard sandbox may refuse a virtual environment's ``bin/python`` that
+    links outside the workspace and the system directories, but runs the
+    system ``/usr/bin/python3``.
+    """
+    if os.access('/usr/bin/python3', os.X_OK):
+        return '/usr/bin/python3'
+    return shutil.which('python3') or sys.executable
+
+
+def registration_command(plugin_directory: Path, config: Path) -> list[str]:
+    """``<interpreter> -I <plugin directory>/register_agentapi.py --config <config>`` (``-I``: nothing from the plugin directory is imported)."""
+    return [registration_interpreter(), '-I', str(Path(os.path.abspath(plugin_directory)) / SCRIPT_NAME),
+            '--config', str(os.path.abspath(config))]
+
+
+def remove_registration_script(plugin_directory: Path) -> list[str]:
+    """Remove the plugin's registration script; return the path when it was there."""
+    script = Path(os.path.abspath(plugin_directory)) / SCRIPT_NAME
+    if script.is_file():
+        script.unlink()
+        return [str(script)]
+    return []
+
+
 # ---------------------------------------------------------------- the managed Sidecar's configuration
 
 
@@ -517,11 +424,15 @@ def sidecar_id(name: str, project: Path) -> str:
     return f'{name}-{digest[:16]}'
 
 
-def sidecar_material(gemini_config_dir: Path, identifier: str, command: list[str], cwd: Path) -> dict[str, object]:
+def sidecar_material(gemini_config_dir: Path, identifier: str, command: list[str],
+                     description: str | None = None) -> dict[str, object]:
     """Return the managed Sidecar's two files keyed by absolute path, for ``write_adoption``; nothing is written.
 
-    ``<gemini_config_dir>/sidecars/<identifier>/sidecar.json`` runs ``command``
-    in ``cwd`` with ``restart_policy`` ``on-failure``;
+    ``<gemini_config_dir>/sidecars/<identifier>/sidecar.json`` holds only the
+    fields of Antigravity's ``sidecar.json`` contract: ``command``, ``args``,
+    ``restart_policy`` ``on-failure`` and, when given, ``description``.
+    Antigravity runs a Sidecar in the directory holding its ``sidecar.json``,
+    so ``command`` must name the project by an absolute path (``--project``);
     ``<gemini_config_dir>/config.json`` gets ``sidecars.<identifier>.enabled``
     ``true``, merged so every other key and Sidecar stays.
 
@@ -538,7 +449,8 @@ def sidecar_material(gemini_config_dir: Path, identifier: str, command: list[str
         raise ValueError(f'{config}: "sidecars" is not a JSON object, so it was left unchanged.')
     return {
         str(directory / 'sidecars' / identifier / 'sidecar.json'): {
-            'command': command[0], 'args': command[1:], 'cwd': str(cwd), 'restart_policy': 'on-failure'},
+            'command': command[0], 'args': command[1:], 'restart_policy': 'on-failure',
+            **({'description': description} if description else {})},
         str(config): {'sidecars': {identifier: {'enabled': True}}},
     }
 

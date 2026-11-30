@@ -24,7 +24,7 @@ import pytest
 
 from graftling import CODEX_SHELL_EXCLUDE, AgentControl, AgentsError, Caller, bind, child_environment, discover_models
 from graftling.antigravity import AntigravityCalls, tool_target
-from graftling.antigravity.host import GUIDE, StandaloneCalls, host_command
+from graftling.antigravity.host import GUIDE, StandaloneCalls, guided_command
 from graftling.antigravity.plugin import shell_command
 from graftling.calls import Call, current_call
 from posix_only import require_posix
@@ -77,13 +77,13 @@ def test_preview_writes_nothing_and_write_is_idempotent(tmp_path: Path) -> None:
     plugin = plugin_dir(project)
     assert sorted(material) == sorted(str(path) for path in (
         project / '.agents-control' / 'antigravity-host.json', plugin / 'plugin.json',
-        plugin / 'mcp_config.json', plugin / 'hooks.json'))
+        plugin / 'mcp_config.json', plugin / 'hooks.json', *([plugin / 'register_agentapi.py'] if os.name != 'nt' else [])))
 
     first = configuration(project)
     assert first.returncode == 0, first.stderr
     written = files(project)
     for path, value in material.items():
-        assert read_json(Path(path)) == value
+        assert (Path(path).read_text(encoding='utf-8') if isinstance(value, str) else read_json(Path(path))) == value
     assert configuration(project).returncode == 0
     assert files(project) == written
 
@@ -244,10 +244,11 @@ class StandIn:
         assert answer['code'] == 0, answer
         return json.loads(answer['stdout'])
 
-    def spawn(self, argv: list[str], env: dict, stderr: Path) -> int:
-        """Start ``argv`` as the stand-in's own child (a managed Sidecar, 674); return its PID."""
+    def spawn(self, argv: list[str], env: dict, stderr: Path, cwd: Path | None = None) -> int:
+        """Start ``argv`` as the stand-in's own child (a managed Sidecar, 674), in ``cwd``; return its PID."""
         identity = uuid.uuid4().hex
-        self.send({'spawn': argv, 'id': identity, 'env': env, 'stderr': str(stderr)})
+        self.send({'spawn': argv, 'id': identity, 'env': env, 'stderr': str(stderr),
+                   **({'cwd': str(cwd)} if cwd else {})})
         return self._wait(self.hooks, identity)['pid']
 
     def close(self) -> int:
@@ -293,8 +294,8 @@ def host_log(project: Path) -> str:
 
 def guided(project: Path) -> dict:
     """What the served conversation's first SessionStart answers while the host has no agentapi (674)."""
-    command = shell_command(host_command('register-agentapi', project))
-    return {'injectSteps': [{'systemMessage': GUIDE.format(command=command)}]}
+    command = shell_command(guided_command(project, project / '.agents-control' / 'antigravity-host.json'))
+    return {'injectSteps': [{'systemMessage': {'systemMessage': GUIDE.format(command=command)}}]}
 
 
 def error_of(result: dict) -> dict:

@@ -10,6 +10,7 @@ temporary directory.
 """
 from __future__ import annotations
 
+import ast
 import errno
 import hashlib
 import json
@@ -29,9 +30,10 @@ import pytest
 import graftling
 import graftling.antigravity
 import graftling.antigravity.handshake as handshake_module
+import graftling.antigravity.register_script as register_script
 from graftling import AgentsError
 from graftling.antigravity import AgentapiHandshake, handshake_paths, register_agentapi, sidecar_id
-from graftling.antigravity.host import StandaloneCalls, host_command
+from graftling.antigravity.host import StandaloneCalls, guided_command, host_command
 from graftling.antigravity.plugin import shell_command
 from graftling.antigravity.push import executable_problem, temporary_directories
 from graftling.connection import worker_connection
@@ -174,7 +176,10 @@ def test_the_managed_sidecar_registers_and_an_idle_conversation_is_woken(
     for path in handshake_paths(channel):
         assert fifo_mode(path) == 0o600
     sidecar_log = tmp_path / 'sidecar.log'
-    pid = host.spawn([declared['command'], *declared['args']], variables(agentapi), sidecar_log)
+    # Antigravity runs a Sidecar in the folder holding its sidecar.json, not in the project.
+    assert set(declared) <= {'command', 'args', 'restart_policy', 'description'}
+    pid = host.spawn([declared['command'], *declared['args']], variables(agentapi), sidecar_log,
+                     cwd=gemini / 'sidecars' / identifier)
     until(lambda: 'subagents-notice agentapi registered' in host_log(project))
     until(lambda: 'registered agentapi with the host' in sidecar_log.read_text(encoding='utf-8'))
 
@@ -215,8 +220,13 @@ def test_without_a_sidecar_the_conversation_is_guided_once_and_its_handshake_dra
 
     reply = host.hook('SessionStart', event(session, project))
     assert reply == guided(project)
-    command = shell_command(host_command('register-agentapi', project))
-    assert command in reply['injectSteps'][0]['systemMessage']
+    # The guided command: the system Python (the standard sandbox runs it) on the plugin's stdlib-only script.
+    script = plugin_dir(project) / 'register_agentapi.py'
+    command = shell_command(guided_command(project, project / '.agents-control' / 'antigravity-host.json'))
+    text = reply['injectSteps'][0]['systemMessage']['systemMessage']
+    assert command in text and str(script) in text
+    if os.access('/usr/bin/python3', os.X_OK):
+        assert command.startswith('/usr/bin/python3 -I ')
     assert host.hook('PreInvocation', event(session, project)) == {}
     assert host.hook('SessionStart', event(session, project)) == {}
 
@@ -473,6 +483,80 @@ def test_the_sidecar_ends_on_a_stop_signal_and_says_what_it_lacks(tmp_path: Path
     assert lacking.returncode == 0 and 'lacks agentapi, ANTIGRAVITY_LS_ADDRESS, ANTIGRAVITY_CSRF_TOKEN' in lacking.stderr
 
 
+# ---------------------------------------------------------------- correction 2: the plugin's stdlib-only script
+
+
+def bare(command: list[str]) -> list[str]:
+    """``command`` under this Python with ``-I -S``: no site-packages, so graftling cannot be imported."""
+    return [sys.executable, '-I', '-S', *command]
+
+
+def test_the_plugin_script_registers_without_graftling_and_the_waiting_notice_is_pushed(
+    standin, tmp_path: Path, agentapi: Path,  # noqa: F811
+) -> None:
+    """The workspace plugin's register_agentapi.py, run where graftling cannot be imported, wakes the conversation."""
+    project, home = tmp_path / 'project', tmp_path / 'home'
+    home.mkdir()
+    host = served_host(standin, tmp_path, project, home)
+    script = plugin_dir(project) / 'register_agentapi.py'
+    config = project / '.agents-control' / 'antigravity-host.json'
+    assert subprocess.run(bare(['-c', 'import graftling']), capture_output=True, cwd=tmp_path).returncode != 0
+    session = str(uuid.uuid4())
+    host.hook('SessionStart', event(session, project))
+    agent = hooked_call(host, project, session, CREATE)['result']['agent']
+    assert host.hook('Stop', event(session, project)) == {}
+    (tmp_path / f'{agent}.release').touch()
+    time.sleep(1)
+    assert sent(agentapi) == []
+    done = run_under(host, shell_command(bare([str(script), '--config', str(config)])),
+                     variables(agentapi, ANTIGRAVITY_CONVERSATION_ID=session))
+    assert done['code'] == 0 and done['stdout'].strip() == register_script.TOOK, done
+    until(lambda: sent(agentapi))
+    [push] = sent(agentapi)
+    assert push['argv'][:2] == ['send-message', session] and push['env'] == received(agentapi)
+    assert push['argv'][2].startswith(f'[Graftling notice from {agent} ')
+    assert host.close() == 0
+    no_token_anywhere(tmp_path)
+
+
+def test_the_plugin_script_fails_clearly_without_variables_or_a_live_host(
+    standin, tmp_path: Path, agentapi: Path,  # noqa: F811
+) -> None:
+    """One line, exit 1, no traceback and no value; the same refusals as the CLI."""
+    project = tmp_path / 'project'
+    script = plugin_dir(project) / 'register_agentapi.py'
+    config = project / '.agents-control' / 'antigravity-host.json'
+
+    def run(env: dict) -> subprocess.CompletedProcess:
+        return subprocess.run(bare([str(script), '--config', str(config)]), capture_output=True, text=True,
+                              encoding='utf-8', timeout=60, env=environment(**env), cwd=tmp_path)
+
+    lacking = run({'ANTIGRAVITY_LS_ADDRESS': LS})
+    assert lacking.returncode == 1 and lacking.stdout == ''
+    assert lacking.stderr.startswith('register-agentapi failed: invalid-input: This environment lacks agentapi, '
+                                     'ANTIGRAVITY_CSRF_TOKEN') and LS not in lacking.stderr
+    unhosted = run(variables(agentapi))
+    assert unhosted.returncode == 1 and unhosted.stderr.startswith('register-agentapi failed: host-unavailable: ')
+    assert 'Traceback' not in lacking.stderr + unhosted.stderr and TOKEN not in unhosted.stderr
+    broken = subprocess.run(bare([str(script), '--config', str(tmp_path / 'missing.json')]), capture_output=True,
+                            text=True, encoding='utf-8', timeout=60, env=environment(**variables(agentapi)))
+    assert broken.returncode == 1 and broken.stderr.startswith('register-agentapi failed: invalid-config: ')
+
+
+def test_the_script_and_the_library_are_one_protocol() -> None:
+    """graftling's register_agentapi runs the script module's code; the plugin gets that module's text."""
+    assert handshake_module.lock_byte is register_script.lock_byte
+    assert handshake_module.handshake_paths is register_script.handshake_paths
+    assert handshake_module.registration_script() == Path(register_script.__file__).read_text(encoding='utf-8')
+    source = Path(register_script.__file__).read_text(encoding='utf-8')
+    tree = ast.parse(source)
+    imported = {alias.name.split('.')[0] for node in ast.walk(tree) if isinstance(node, ast.Import)
+                for alias in node.names}
+    imported |= {node.module.split('.')[0] for node in ast.walk(tree)
+                 if isinstance(node, ast.ImportFrom) and node.module and node.level == 0}
+    assert imported <= set(sys.stdlib_module_names), imported
+
+
 # ---------------------------------------------------------------- correction 1: binding, executables, failures
 
 # Holds the record lock on one byte of the lock file, as a waiting caller does, until it is killed.
@@ -671,7 +755,8 @@ def test_configuration_adds_and_uninstall_removes_only_this_projects_sidecar(tmp
     declared = json.loads(preview.stdout)[str(gemini / 'sidecars' / one / 'sidecar.json')]
     assert declared == {'command': sys.executable, 'args': ['-P', '-m', 'graftling.antigravity.host', 'sidecar',
                                                             '--project', str(first)],
-                        'cwd': str(first), 'restart_policy': 'on-failure'}
+                        'restart_policy': 'on-failure',
+                        'description': f'graftling subagents host: hands agentapi to the host of {first}'}
     assert not (gemini / 'sidecars' / one).exists() and json.loads((gemini / 'config.json').read_text()) == mine
 
     for _ in range(2):
@@ -685,10 +770,13 @@ def test_configuration_adds_and_uninstall_removes_only_this_projects_sidecar(tmp
     assert hooks['PreInvocation'][0]['command'].endswith(' PreInvocation')
 
     uninstall = [sys.executable, '-m', 'graftling.antigravity.host', 'uninstall', '--project', str(first), *option]
+    script = plugin_dir(first) / 'register_agentapi.py'
+    assert script.read_text(encoding='utf-8') == Path(register_script.__file__).read_text(encoding='utf-8')
     removed = subprocess.run(uninstall, capture_output=True, text=True, encoding='utf-8', env=env, timeout=60)
     assert removed.returncode == 0, removed.stderr
-    assert sorted(json.loads(removed.stdout)) == sorted([str(gemini / 'config.json'),
+    assert sorted(json.loads(removed.stdout)) == sorted([str(gemini / 'config.json'), str(script),
                                                          str(gemini / 'sidecars' / one / 'sidecar.json')])
+    assert not script.exists() and (plugin_dir(first) / 'hooks.json').exists()
     again = subprocess.run(uninstall, capture_output=True, text=True, encoding='utf-8', env=env, timeout=60)
     assert again.returncode == 0 and json.loads(again.stdout) == []
     assert not (gemini / 'sidecars' / one).exists()
@@ -702,6 +790,8 @@ def test_configuration_adds_and_uninstall_removes_only_this_projects_sidecar(tmp
     before = {str(path): path.read_bytes() for path in gemini.rglob('*') if path.is_file()}
     assert configuration(third, env=env, options=('--no-sidecar', *option)).returncode == 0
     assert {str(path): path.read_bytes() for path in gemini.rglob('*') if path.is_file()} == before
+    # The registration script is the fallback, so --no-sidecar writes it too.
+    assert (plugin_dir(third) / 'register_agentapi.py').is_file()
     assert configuration(third, env=env, options=()).returncode == 0
     assert read_json(home / '.gemini' / 'config' / 'config.json') == {
         'sidecars': {sidecar_id('graftling', third): {'enabled': True}}}

@@ -48,7 +48,8 @@ With `--write`, it creates:
 | `<project>/.agents/plugins/graftling/mcp_config.json` | the stdio MCP server `graftling`: this Python running `-P -m graftling.antigravity.host serve --config <host configuration>`, `cwd` set to the project, and `tools.subagents.eager: true` |
 | `<project>/.agents/plugins/graftling/hooks.json` | the hook group `graftling`: `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, and `Stop`, each invoking `python -P -m graftling.antigravity.hook --config <host configuration> <event>` |
 | `<project>/.agents-control/antigravity-host.json` | the host configuration: `root`, `cwd`, `channel_file`, `settings`, and optional `runtimes` |
-| `~/.gemini/config/sidecars/graftling-<16 hex digits>/sidecar.json` | the managed Sidecar: this Python running `-P -m graftling.antigravity.host sidecar --project <project>`, `cwd` the project, `restart_policy: "on-failure"` ([Notices](#notices)) |
+| `<project>/.agents/plugins/graftling/register_agentapi.py` | the standard-library-only `agentapi` registration the hooks ask a conversation to run ([Getting agentapi](#getting-agentapi)); written with `--no-sidecar` too |
+| `~/.gemini/config/sidecars/graftling-<16 hex digits>/sidecar.json` | the managed Sidecar, with only `command` (this Python), `args` (`-P -m graftling.antigravity.host sidecar --project <absolute project>`), `restart_policy: "on-failure"` and `description`; Antigravity runs it in that folder ([Notices](#notices)) |
 | `~/.gemini/config/config.json` | `"sidecars": {"graftling-<16 hex digits>": {"enabled": true}}`, merged into the file; every other setting and Sidecar stays |
 
 The Sidecar id is derived from the project's absolute path, so each project has its own.
@@ -187,9 +188,14 @@ writes no failure line until it gets one, in memory, in one of two ways:
 2. **One command in the conversation** (the fallback, for example with `--no-sidecar`).
    While the host has no usable `agentapi`, the `SessionStart` and `PreInvocation` hooks
    of the served conversation answer, once per conversation, with
-   `{"injectSteps": [{"systemMessage": ...}]}`: a message asking the model to run, with
-   `run_command` in the standard sandbox,
-   `"$AGENTS_PYTHON" -P -m graftling.antigravity.host register-agentapi --project <project>`.
+   `{"injectSteps": [{"systemMessage": {"systemMessage": ...}}]}`: a message asking the
+   model to run, with `run_command` in the standard sandbox,
+   `/usr/bin/python3 -I <project>/.agents/plugins/graftling/register_agentapi.py --config
+   <host configuration>` (`python3` on `PATH`, else graftling's Python, where there is no
+   `/usr/bin/python3`). The standard sandbox may refuse to run a virtual environment's
+   Python that links outside the workspace, but runs the system Python on this script,
+   which needs nothing beyond the standard library and speaks the same handshake as
+   `"$AGENTS_PYTHON" -m graftling.antigravity.host register-agentapi --project <project>`.
    A native subagent, another conversation, or a conversation already asked gets `{}`,
    and so does every conversation once the host has `agentapi`. You may also run that
    command yourself from the conversation's shell. It replaces what the host holds, so
@@ -302,19 +308,25 @@ CLI on macOS behaved as described below; the 2.0 app and the IDE have not been t
   environment—where graftling expects `ANTIGRAVITY_SOURCE_METADATA` with a `tool`
   field—has not been observed. Children never receive any `ANTIGRAVITY_*`
   variable either way ([Refusals](#refusals)).
-- Taken from the integration specification, without Antigravity documentation at hand
-  and not yet seen in a real run: that a Sidecar is declared in
-  `~/.gemini/config/sidecars/<id>/sidecar.json` and enabled with
-  `sidecars.<id>.enabled` in `~/.gemini/config/config.json`; the `sidecar.json` fields
-  `command`, `args`, `cwd` and `restart_policy`; that Antigravity starts the Sidecar
-  and a conversation's `run_command` shell with `ANTIGRAVITY_AGENTAPI_EXE`,
-  `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN`, as descendants of the process
-  that started the MCP server; the `PreInvocation` event with a flat handler list; and
-  the `injectSteps`/`systemMessage` hook output; that the real `agentapi` lies outside
-  the workspace and the temporary directories. An earlier check on macOS found that the
-  standard sandbox refuses sockets and allows 0600 FIFOs in the workspace or `/tmp`;
-  whether it allows the record lock on the handshake's lock file, or FIFOs in a data root
-  elsewhere, has not been checked.
+- From Antigravity's documentation: a Sidecar is declared in
+  `~/.gemini/config/sidecars/<id>/sidecar.json` with the fields `command`, `args`,
+  `restart_policy` and an optional `description`, runs in that folder and is enabled
+  with `sidecars.<id>.enabled` in `~/.gemini/config/config.json`; a hook's
+  `injectSteps` entry carries `{"systemMessage": {"systemMessage": <text>}}`.
+- Seen in a real `agy` session in the standard sandbox: a conversation's `run_command`
+  shell descends from the process that started the MCP server; a record lock on a byte
+  beyond 2^32 of a file in the workspace or `/tmp` works; the real
+  `ANTIGRAVITY_AGENTAPI_EXE` (mode 0755, owned by you, in Antigravity's application data
+  directory) passes the host's executable check; the sandbox refuses to run a virtual
+  environment's `bin/python` that links outside the workspace and the system
+  directories but runs `/usr/bin/python3` on a standard-library script in the workspace.
+  An earlier check found that it refuses sockets and allows 0600 FIFOs in the workspace
+  or `/tmp`.
+- Not yet seen in a real run: the Sidecar itself running and registering (and that it
+  descends from the process that started the MCP server); the `PreInvocation` event with
+  a flat handler list and the guidance reaching the model; FIFOs in a data root outside
+  the workspace and `/tmp`; `send-message` without the caller's
+  `ANTIGRAVITY_CONVERSATION_ID` and `ANTIGRAVITY_SOURCE_METADATA`.
 
 ## Troubleshooting
 

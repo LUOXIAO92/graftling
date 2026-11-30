@@ -10,7 +10,7 @@ drives it with one JSON object per stdin line and reads one per stdout line:
   as ``{"mcp": <message>}``, and its end as ``{"server_closed": <code>}``;
 - ``{"hook": <event>, "id", "input", "env"?, "command"?}`` runs that event's
   handler (or ``command``) and answers ``{"hook_result": id, "stdout", "stderr", "code"}``;
-- ``{"spawn": [argv], "id", "env"?, "stderr"}`` starts ``argv`` as its own child (as Antigravity
+- ``{"spawn": [argv], "id", "env"?, "stderr", "cwd"?}`` starts ``argv`` as its own child (as Antigravity
   starts a managed Sidecar, 674), its stderr appended to the file ``stderr``, and answers
   ``{"spawned": id, "pid"}``; it is not waited for;
 - ``{"close": true}`` closes the server's input.
@@ -71,7 +71,8 @@ for line in sys.stdin:
     elif 'spawn' in command:
         with open(command['stderr'], 'ab') as log:
             child = subprocess.Popen(command['spawn'], env={**os.environ, **command.get('env', {})},
-                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log)
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log,
+                                     cwd=command.get('cwd'))
         emit({'spawned': command['id'], 'pid': child.pid})
     elif command.get('close'):
         server.stdin.close()

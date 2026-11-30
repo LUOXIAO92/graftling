@@ -43,8 +43,12 @@ failure falling back to `main_notices`), the host started with no `ANTIGRAVITY_*
 from `register-agentapi` over its 0600 FIFO handshake and then pushing what waited, the
 handshake's refusals, the Sidecar's install and removal in a temporary Antigravity
 configuration directory, and no regular file holding the CSRF token, plus enforcement
-that `antigravity` is never a child and `ANTIGRAVITY_*` never reaches one. Neither the
-push, the Sidecar, `PreInvocation` nor `injectSteps` has run in a real `agy` session.
+that `antigravity` is never a child and `ANTIGRAVITY_*` never reaches one, and the
+workspace plugin's standard-library registration script registering where graftling
+cannot be imported. A real `agy` session in the standard sandbox showed the parts the
+handshake relies on (process ancestry of `run_command`, the record lock, the real
+`agentapi` passing the executable check, the system Python running a workspace script);
+the push, the Sidecar and the guidance have not run end to end in a real `agy` session.
 The 2.0 desktop app and the IDE share the CLI's plugin contract and have not been tried
 ([Antigravity](install/antigravity.md)).
 

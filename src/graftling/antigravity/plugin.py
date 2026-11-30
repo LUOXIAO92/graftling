@@ -110,7 +110,11 @@ def antigravity_plugin(
     server: str = 'graftling',
     tools: Iterable[str] = (),
 ) -> dict[str, object]:
-    """Return a host plugin's three files, keyed by absolute path; nothing is written.
+    """Return a host plugin's files, keyed by absolute path; nothing is written.
+
+    ``plugin.json``, ``mcp_config.json``, ``hooks.json`` and, on POSIX, the text of
+    ``register_agentapi.py`` (:mod:`graftling.antigravity.register_script`), the
+    standard-library-only agentapi registration the hooks guide a conversation to run.
 
     Parameters
     ----------
@@ -146,7 +150,7 @@ def antigravity_plugin(
         return {'type': 'command', 'command': shell_command([*hook_argv, event]), 'timeout': 30}
 
     matcher = tool_matcher(name, server, served)
-    return {
+    files = {
         str(directory / 'plugin.json'): {'name': name, 'description': description},
         str(directory / 'mcp_config.json'): {'mcpServers': {server: {
             **server_entry, 'tools': {tool: {'eager': True} for tool in served}}}},
@@ -158,3 +162,8 @@ def antigravity_plugin(
             'Stop': [handler('Stop')],
         }},
     }
+    if os.name != 'nt':
+        # The stdlib-only agentapi registration the hooks guide a conversation to run (674).
+        from .handshake import SCRIPT_NAME, registration_script
+        files[str(directory / SCRIPT_NAME)] = registration_script()
+    return files

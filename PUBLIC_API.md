@@ -203,7 +203,8 @@ notes (`install/`) are public with their documented flags:
   <dir>] [--no-sidecar]`, `... uninstall --project <dir> [--gemini-config-dir <dir>]`,
   `... register-agentapi --project <dir> [--config <file>]` and `... sidecar --project
   <dir> [--config <file>]`, the managed Sidecar's `sidecar.json` and `config.json` entry,
-  the hook event `PreInvocation` and the handshake entries beside `channel_file` (1.8).
+  the hook event `PreInvocation`, the handshake entries beside `channel_file` and the
+  plugin's `register_agentapi.py --config <file>` (1.8).
 - 0.8.0 (577): the `GRAFTLING_DATA_ROOT` variable, an absolute directory,
   is the data root of every host that has no setting of its own, in place of
   `<project>/.agents-control`; it is created when missing (with its parents),
@@ -618,7 +619,7 @@ with its own `__all__`:
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
-| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (670, unreleased; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir`, `executable_problem`, `temporary_directories` (674, unreleased; 1.8) |
+| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (670, unreleased; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir`, `executable_problem`, `temporary_directories`, `registration_command`, `registration_interpreter`, `registration_script`, `remove_registration_script` (674, unreleased; 1.8) |
 | `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `import_native`, `import_sqlite`, `verify_sqlite` |
 
 Session reading (since 466), the parts of `session_read` (1.2) for a host or a
@@ -1207,9 +1208,11 @@ or created:
   Antigravity's user configuration directory `--gemini-config-dir` (default
   `~/.gemini/config`, `Path.home()` read when the command runs):
   `sidecars/<sidecar id>/sidecar.json` = `{"command": <this Python>, "args": ["-P",
-  "-m", "graftling.antigravity.host", "sidecar", "--project", <project>, ...], "cwd":
-  <project>, "restart_policy": "on-failure"}` (`--config <file>` added when the host
-  configuration is not `<project>/.agents-control/antigravity-host.json`), and
+  "-m", "graftling.antigravity.host", "sidecar", "--project", <absolute project>, ...],
+  "restart_policy": "on-failure", "description": ...}`, only the fields of Antigravity's
+  `sidecar.json` contract (Antigravity runs a Sidecar in the folder holding that file;
+  nothing in the Sidecar depends on its working directory; `--config <file>` added when
+  the host configuration is not `<project>/.agents-control/antigravity-host.json`), and
   `config.json` merged with `{"sidecars": {<sidecar id>: {"enabled": true}}}`, every
   other key and Sidecar kept. The id is `sidecar_id("graftling", project)`:
   `graftling-` and the first 16 hex digits of the SHA-256 of the project's absolute
@@ -1255,11 +1258,10 @@ an associated tool, `{"decision": "allow"}` when the host accepted the associati
 otherwise `{"decision": "deny", "reason": ...}`; for any other tool
 `{"decision": "allow"}`; for `PostToolUse` and `Stop` `{}`. For `SessionStart` (after
 its `start`) and `PreInvocation` it sends `guide` (674, unreleased) and prints
-`{"injectSteps": [{"systemMessage": <text>}]}` when the host answers a text, else `{}`
-(also when no host answers). `allow` leaves the user's own approval rules in force; it
-never answers `auto_approve`. The event name `PreInvocation` and the `injectSteps`
-output shape come from Task 674's specification, not from Antigravity's documentation
-or a real run (`docs/install/antigravity.md`). A
+`{"injectSteps": [{"systemMessage": {"systemMessage": <text>}}]}` when the host answers a
+text, else `{}` (also when no host answers): the outer `systemMessage` is an object, as
+Antigravity's `hooks.md` contract (protojson) requires; a plain string is rejected.
+`allow` leaves the user's own approval rules in force; it never answers `auto_approve`. A
 package with its own Antigravity host (GraphTraj) runs it with its own configuration,
 which must hold `channel_file` and `cwd`, and its own plugin, server and tools.
 
@@ -1423,7 +1425,8 @@ next check, and does not ask a host that refused again; it returns 0 when `stop`
 parent process ends, and at once, after naming what is missing, when the environment is
 not usable. It starts no process, opens no socket and never creates a conversation.
 `sidecar_id(name, project)`, `sidecar_material(gemini_config_dir, sidecar_id, command,
-cwd)` (the two files as `write_adoption` material, nothing written; `ValueError` as
+description=None)` (the two files as `write_adoption` material, nothing written; only
+`command`, `args`, `restart_policy` and the optional `description`; `ValueError` as
 above), `remove_sidecar(gemini_config_dir, sidecar_id)` (the changed paths) and
 `default_gemini_config_dir()` let another host (GraphTraj's) configure its own Sidecar
 with its own name and host module.
@@ -1434,9 +1437,28 @@ else `<project>/.agents-control/antigravity-host.json`), runs `register_agentapi
 its own environment and exits 0 printing whether the host took them, or 1 with
 `register-agentapi failed: <code>: <message>` on stderr; no output holds a value.
 `sidecar --project <dir> [--config <file>]` runs `run_sidecar` and ends with 0 on SIGTERM,
-SIGINT or SIGHUP. The host's own `register_command` is `<this Python> -P -m
-graftling.antigravity.host register-agentapi --project <cwd>` (and `--config` when its
-configuration is elsewhere); none on Windows.
+SIGINT or SIGHUP.
+
+**The plugin's registration script (674, unreleased).** On POSIX `antigravity_plugin`
+adds `<plugin directory>/register_agentapi.py`: the unchanged text of
+`graftling.antigravity.register_script` (`registration_script()`), which imports only the
+standard library (Python 3.9 or later). It is the caller side of the handshake itself:
+`register_agentapi` runs that module's `register` and raises its `HandshakeError` as an
+`AgentsError`, so the script and the library speak one protocol. `python3 -I
+register_agentapi.py --config <host configuration>` reads `channel_file` there,
+registers this shell's variables with `replace` true and exits 0 printing whether the
+host took them, or 1 with `register-agentapi failed: <code>: <message>` on stderr
+(`invalid-config` for an unreadable configuration); no output holds a value and none is
+a traceback. The standard sandbox may refuse to run a virtual environment's `bin/python`
+that links outside the workspace and the system directories, but runs `/usr/bin/python3`
+on this script. `registration_interpreter()` is `/usr/bin/python3` when executable, else
+`python3` on `PATH`, else this Python; `registration_command(plugin_directory, config)`
+is `[<that>, "-I", <plugin directory>/register_agentapi.py, "--config", <config>]`;
+`remove_registration_script(plugin_directory)` removes it (`uninstall` does, besides the
+Sidecar). `--no-sidecar` still writes it: it is the fallback. The host's own
+`register_command`, which the guidance names, is that command for its plugin
+(`<cwd>/.agents/plugins/graftling`), or `register-agentapi --project <cwd>` of the host
+module when the plugin has no script; none on Windows.
 
 **Shutdown** is the Claude Code host's: on input end, SIGINT or SIGTERM, the handshake
 entries are removed with the channel file, the push is closed, then `stop_owned` and `exit_if_owned_unconfirmed` within 10 seconds,

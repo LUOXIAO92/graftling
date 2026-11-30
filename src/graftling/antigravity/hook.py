@@ -13,8 +13,9 @@ tool call gets ``allow`` (``{}`` after it), unchanged.
 ``SessionStart`` and ``PreInvocation`` ask the host whether to guide the
 conversation to register ``agentapi`` (operation ``guide``); when it answers
 with a text, the hook prints ``{"injectSteps": [{"systemMessage": <text>}]}``
-(:func:`guidance`), else ``{}``. That output shape is taken from Task 674's
-specification, not from Antigravity's documentation or a real run.
+(:func:`guidance`), else ``{}``. The outer ``systemMessage`` is an object
+holding the text as ``systemMessage``, as Antigravity's hooks documentation
+(protojson) requires; a plain string there is rejected.
 
 The configuration names the host's ``channel_file`` and ``cwd``; a host such
 as GraphTraj's passes its own configuration, plugin, server and tools.
@@ -70,8 +71,8 @@ def missing_host(channel_file: Path) -> str:
 
 
 def guidance(text: str) -> dict:
-    """The hook output that adds ``text`` to the conversation as a system message (unverified in a real run)."""
-    return {'injectSteps': [{'systemMessage': text}]}
+    """The hook output that adds ``text`` to the conversation as a system message step."""
+    return {'injectSteps': [{'systemMessage': {'systemMessage': text}}]}
 
 
 def handle(event_name: str, event: object, config: dict, plugin: str, server: str, tools: tuple[str, ...]) -> dict:

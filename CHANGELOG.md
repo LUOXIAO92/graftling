@@ -59,8 +59,14 @@ The version number is unchanged until the release (672).
   replaces each file in one step; `NoticePush` gained `register()` and `ready()` and takes
   `agentapi=None`, `AgentapiEnvironment` gained `missing()`, `AntigravityCalls` the
   `guide` operation, `register_command` and `guided`, and `record_lock_owner` an optional
-  byte range. The Sidecar file's fields, `PreInvocation` and the `injectSteps` shape come
-  from the specification and have not run in a real `agy` session (PUBLIC_API 1.8).
+  byte range. The plugin also carries `register_agentapi.py`, a standard-library-only copy
+  of the handshake's caller side (`graftling.antigravity.register_script`, which
+  `register_agentapi` runs too), and the guidance names it under `/usr/bin/python3`,
+  which the standard sandbox runs where it refuses a virtual environment's Python;
+  `uninstall` removes it. `sidecar.json` holds only `command`, `args`, `restart_policy`
+  and `description`, and the guidance is `{"injectSteps": [{"systemMessage":
+  {"systemMessage": <text>}}]}`, both as Antigravity documents them. The Sidecar and
+  the guidance have not run end to end in a real `agy` session (PUBLIC_API 1.8).
 
 ## 0.12.0 (incompatible)
 
