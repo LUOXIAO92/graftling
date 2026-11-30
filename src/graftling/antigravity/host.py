@@ -565,7 +565,7 @@ def serve(config_file: Path) -> None:
                     mcp_in, mcp_out = isolate_stdio(directory.parent / 'host.log')
                     if replaced:
                         log_replaced_channel(channel_file)
-                    handshake = start_handshake(channel_file, calls.push, address, parent, started)
+                    handshake = start_handshake(channel_file, calls.push, address, parent, started, (cwd, root))
                     with ended_by_antigravity():
                         serve_concurrent(mcp_in, mcp_out, lambda message: respond(
                             message, tool_documents, call, {'name': TOOL_NAME, 'version': __version__}))
@@ -591,8 +591,11 @@ def serve(config_file: Path) -> None:
 
 
 def start_handshake(channel_file: Path, push: NoticePush, address: str, parent: int,
-                    started: float | None) -> AgentapiHandshake | None:
+                    started: float | None, untrusted: Iterable[Path] = ()) -> AgentapiHandshake | None:
     """Start the host's agentapi handshake beside ``channel_file``; ``None`` on Windows or when it cannot start.
+
+    ``untrusted`` names the directories a sandboxed process may write (the
+    project and the data root); an ``agentapi`` there is refused.
 
     A failure is one ``host.log`` line: the host serves on, and its notices
     arrive by ``wait``, ``status`` and ``main_notices``.
@@ -600,7 +603,8 @@ def start_handshake(channel_file: Path, push: NoticePush, address: str, parent: 
     if os.name == 'nt':
         return None
     try:
-        return AgentapiHandshake(channel_file, push, address=address, parent=parent, started=started)
+        return AgentapiHandshake(channel_file, push, address=address, parent=parent, started=started,
+                                 untrusted=untrusted)
     except OSError as error:
         print(time.strftime('%Y-%m-%dT%H:%M:%S%z'), f'subagents-notice agentapi handshake not started: '
               f'{type(error).__name__}: {error}', file=sys.stderr, flush=True)
@@ -618,6 +622,9 @@ def register_main(channel_file: Path) -> int:
         taken = register_agentapi(channel_file)
     except AgentsError as error:
         print(f'register-agentapi failed: {error.code}: {error.message}', file=sys.stderr)
+        return 1
+    except Exception as error:  # noqa: BLE001 - a clear line, never a traceback that might hold a value
+        print(f'register-agentapi failed: operation-failed: {type(error).__name__}', file=sys.stderr)
         return 1
     print('register-agentapi: the subagents host ' + ('took agentapi; it pushes notices into the served '
                                                       'conversation now.' if taken else 'already holds agentapi.'))

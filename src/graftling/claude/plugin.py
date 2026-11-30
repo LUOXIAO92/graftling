@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
+import tempfile
 from typing import Iterable
 
 from graftling.tool import TOOL_NAME
@@ -154,7 +156,33 @@ def write_adoption(material: dict[str, object]) -> None:
     }
     for target, text in documents.items():
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding='utf-8')
+        write_text_atomically(target, text)
+
+
+def write_text_atomically(target: Path, text: str) -> None:
+    """Replace ``target`` with ``text`` (UTF-8) in one step, keeping an existing file's mode.
+
+    A temporary file beside it is written and renamed over it, so a crash or a
+    full disk leaves the old file whole.
+    """
+    target = Path(target)
+    try:
+        mode = stat.S_IMODE(os.stat(target).st_mode)
+    except FileNotFoundError:
+        mode = None
+    descriptor, temporary = tempfile.mkstemp(prefix=f'.{target.name}.', dir=target.parent)
+    try:
+        with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
+            stream.write(text)
+        if mode is None:
+            umask = os.umask(0)
+            os.umask(umask)
+            mode = 0o666 & ~umask
+        os.chmod(temporary, mode)
+        os.replace(temporary, target)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 def kept_host_paths(config: Path, project: Path, defaults: dict[str, str]) -> dict[str, str]:

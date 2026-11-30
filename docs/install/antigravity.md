@@ -174,14 +174,16 @@ retried on its own.
 ### Getting agentapi
 
 The real `agy` CLI starts the server with no `ANTIGRAVITY_*` variable and no `agentapi` on
-`PATH` (Task 672). The host then starts without `agentapi`; it claims no notice and
+`PATH`. The host then starts without `agentapi`; it claims no notice and
 writes no failure line until it gets one, in memory, in one of two ways:
 
 1. **The managed Sidecar** (the main path). Antigravity starts the Sidecar that
    `configuration --write` enabled, with `agentapi` and its variables. The Sidecar checks
    the project's channel file every second and registers with each new live host that
    has no usable `agentapi`; it ends when Antigravity, its parent, ends or on `SIGTERM`.
-   It starts no process, opens no socket and never creates a conversation.
+   It starts no process, opens no socket and never creates a conversation. It keeps a
+   usable `agentapi` the host already holds, and does not replace stale values while the
+   same host lives (see [Limits of the handshake](#limits-of-the-handshake)).
 2. **One command in the conversation** (the fallback, for example with `--no-sidecar`).
    While the host has no usable `agentapi`, the `SessionStart` and `PreInvocation` hooks
    of the served conversation answer, once per conversation, with
@@ -190,23 +192,56 @@ writes no failure line until it gets one, in memory, in one of two ways:
    `"$AGENTS_PYTHON" -P -m graftling.antigravity.host register-agentapi --project <project>`.
    A native subagent, another conversation, or a conversation already asked gets `{}`,
    and so does every conversation once the host has `agentapi`. You may also run that
-   command yourself from the conversation's shell.
+   command yourself from the conversation's shell. It replaces what the host holds, so
+   running it again refreshes stale values.
 
 Both hand the variables over through three entries the host keeps beside its channel
 file while it serves (`channel.json.agentapi-lock`, `-in` and `-out`, mode 0600, removed
 when it stops): two FIFOs, which pass data through the kernel only, and an empty lock
-file. No socket is used, because macOS Seatbelt's standard sandbox refuses sockets but
-allows FIFOs in the workspace. No regular file and no log line ever holds a value. The
-host takes the caller's process from the kernel (the owner of a record lock on that
-file) and accepts only a caller started by the Antigravity process that started the
-host, not one started under the host (a child Agent or its tool), and, when the caller
-names its conversation (`ANTIGRAVITY_CONVERSATION_ID`), only the conversation it serves.
+file. They follow `channel_file`, so with `GRAFTLING_DATA_ROOT` they are in the data
+root. No socket is used, because macOS Seatbelt's standard sandbox refuses sockets but
+allows FIFOs in the workspace and `/tmp`. No regular file and no log line ever holds a
+value; the caller checks each entry it opened (kind, owner, mode 0600) before writing.
+
+The caller locks a byte of the lock file derived from the SHA-256 of its request's
+content, and the host takes the owner of that lock from the kernel as the caller, so a
+process that learns another caller's byte cannot get a different request attributed to
+it. The host then accepts only:
+
+- a caller started by the Antigravity process that started the host, and not one
+  started under the host (a child Agent or its tool);
+- when the caller names its conversation (`ANTIGRAVITY_CONVERSATION_ID`), the
+  conversation the host serves. This guards honest callers only: a command can leave
+  the variable out and is then taken like the Sidecar;
+- an `agentapi` (named by `ANTIGRAVITY_AGENTAPI_EXE` or found on the handed-over `PATH`)
+  that a sandboxed process could not have planted or changed, because the host runs it
+  outside any sandbox: a regular file, it and its directory owned by you or root and not
+  writable by group or others, and not inside the project, the data root or a temporary
+  directory (`$TMPDIR`, `/tmp`, `/var/tmp`). The check is repeated before every push.
+
 It passes on `ANTIGRAVITY_*` and `PATH` but not the caller's
 `ANTIGRAVITY_CONVERSATION_ID` and `ANTIGRAVITY_SOURCE_METADATA`. As soon as it has them,
 it pushes whatever is pending when the conversation is idle. `register-agentapi` exits
-non-zero, naming the problem but no value, when its shell lacks `agentapi`,
-`ANTIGRAVITY_LS_ADDRESS` or `ANTIGRAVITY_CSRF_TOKEN`, when no host is running, or when the
-host refuses it; `host.log` gets one line per attempt.
+non-zero with one line naming the problem but no value, never a traceback: when its shell
+lacks `agentapi`, `ANTIGRAVITY_LS_ADDRESS` or `ANTIGRAVITY_CSRF_TOKEN`, when no host is
+running, when the host refuses it, when the system refuses the record lock (a sandbox may)
+or another system call fails; `host.log` gets one line per attempt. The Sidecar logs such
+a failure once and tries again on its next check.
+
+### Limits of the handshake
+
+- Any process of your user that runs outside every sandbox can open the 0600 entries.
+  It could read a request line, and so the token, while it passes through the FIFO; it
+  could equally read the environment of Antigravity's own processes.
+- A model command in a conversation of the same Antigravity process, a native subagent
+  included, can register by leaving out `ANTIGRAVITY_CONVERSATION_ID`. It can only name
+  an `agentapi` outside the workspace and the temporary directories, owned by you or
+  root and not writable by others.
+- The Sidecar does not replace a usable `agentapi` the host holds. If Antigravity
+  changed its address or token while the host lives, pushes fail and the notices arrive
+  the other ways until you run `register-agentapi` in the conversation, which replaces it.
+- With a data root outside the workspace and `/tmp`, the standard sandbox may refuse the
+  handshake entries there.
 
 All of this has been run only with stand-in processes ([Plugin contract](#plugin-contract)).
 
@@ -267,18 +302,19 @@ CLI on macOS behaved as described below; the 2.0 app and the IDE have not been t
   environment—where graftling expects `ANTIGRAVITY_SOURCE_METADATA` with a `tool`
   field—has not been observed. Children never receive any `ANTIGRAVITY_*`
   variable either way ([Refusals](#refusals)).
-- Taken from Task 674's specification, without Antigravity documentation at hand or a
-  real run (to be checked in a real session): that a Sidecar is declared in
+- Taken from the integration specification, without Antigravity documentation at hand
+  and not yet seen in a real run: that a Sidecar is declared in
   `~/.gemini/config/sidecars/<id>/sidecar.json` and enabled with
   `sidecars.<id>.enabled` in `~/.gemini/config/config.json`; the `sidecar.json` fields
   `command`, `args`, `cwd` and `restart_policy`; that Antigravity starts the Sidecar
   and a conversation's `run_command` shell with `ANTIGRAVITY_AGENTAPI_EXE`,
   `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN`, as descendants of the process
   that started the MCP server; the `PreInvocation` event with a flat handler list; and
-  the `injectSteps`/`systemMessage` hook output. Task 674's definition records, from an
-  earlier check, that the standard sandbox refuses sockets and allows 0600 FIFOs in the
-  workspace or `/tmp`; whether it allows the record lock on the handshake's lock file
-  has not been checked.
+  the `injectSteps`/`systemMessage` hook output; that the real `agentapi` lies outside
+  the workspace and the temporary directories. An earlier check on macOS found that the
+  standard sandbox refuses sockets and allows 0600 FIFOs in the workspace or `/tmp`;
+  whether it allows the record lock on the handshake's lock file, or FIFOs in a data root
+  elsewhere, has not been checked.
 
 ## Troubleshooting
 

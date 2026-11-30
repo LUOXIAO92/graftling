@@ -10,6 +10,7 @@ temporary directory.
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -27,10 +28,12 @@ import pytest
 
 import graftling
 import graftling.antigravity
+import graftling.antigravity.handshake as handshake_module
 from graftling import AgentsError
 from graftling.antigravity import AgentapiHandshake, handshake_paths, register_agentapi, sidecar_id
 from graftling.antigravity.host import StandaloneCalls, host_command
 from graftling.antigravity.plugin import shell_command
+from graftling.antigravity.push import executable_problem, temporary_directories
 from graftling.connection import worker_connection
 from graftling.process import process_alive
 from posix_only import require_posix
@@ -43,6 +46,35 @@ TOKEN = 'csrf-stand-in-674-not-a-real-token'
 LS = '127.0.0.1:9'
 CREATE = {'action': 'execute', 'feature': 'create', 'arguments': {'runtime': 'claude', 'instruction': 'work'}}
 DISCOVER = {'action': 'discover'}
+# A host for tests whose callers must not descend from it: its parent (the test) plays Antigravity.
+HOST = """
+import json, os, sys, time
+from pathlib import Path
+import graftling.antigravity.push as push_module
+from graftling.antigravity import AgentapiHandshake
+from graftling.antigravity.host import StandaloneCalls
+from graftling.connection import worker_connection
+
+push_module.temporary_directories = lambda: []
+channel = Path(sys.argv[1])
+calls = StandaloneCalls(channel.parent.parent / 'data', channel.parent.parent, {}, {}, None)
+with worker_connection(channel.parent, lambda document: {}) as address:
+    channel.write_text(json.dumps({'address': address}), encoding='utf-8')
+    with AgentapiHandshake(channel, calls.push, address=address, parent=os.getppid(), started=None):
+        print('serving', flush=True)
+        while not calls.push.ready():
+            time.sleep(0.05)
+        print('ready', flush=True)
+        sys.stdin.read()
+    channel.unlink()
+calls.push.close()
+"""
+# The real serve with the test's own directory as the one temporary directory a sandbox could write
+# (the stand-in agentapi lives in pytest's temporary directory, which the host would otherwise refuse).
+SERVER_674 = SERVER.replace('from graftling.antigravity import host\n', (
+    'from graftling.antigravity import host\n'
+    'import graftling.antigravity.push as push_module\n'
+    "push_module.temporary_directories = lambda: [where / 'sandbox-tmp']\n"))
 
 
 def digest(value: str) -> str:
@@ -84,7 +116,7 @@ def no_token_anywhere(*roots: Path) -> None:
 def served_host(standin, tmp_path: Path, project: Path, home: Path):  # noqa: F811
     """The real serve under the stand-in Antigravity, started with no ANTIGRAVITY_* and no agentapi on PATH."""
     script = tmp_path / 'serve.py'
-    script.write_text(SERVER, encoding='utf-8')
+    script.write_text(SERVER_674, encoding='utf-8')
     servers = read_json(plugin_dir(project) / 'mcp_config.json')
     entry = servers['mcpServers']['graftling']
     entry['args'] = ['-P', str(script), str(tmp_path), *entry['args'][entry['args'].index('serve'):]]
@@ -273,30 +305,92 @@ def test_register_agentapi_refuses_without_values_a_live_host_or_the_binding(
     no_token_anywhere(tmp_path)
 
 
-def test_the_handshake_refuses_a_caller_under_the_host_and_a_fifo_open_to_others(tmp_path: Path, agentapi: Path) -> None:
-    """A process the host started (a child Agent or its tool) cannot register; a widened FIFO gets nothing."""
+@pytest.fixture
+def local_host(tmp_path: Path):
+    """This test process as the host (its parent plays Antigravity), with a live channel and handshake."""
     calls = StandaloneCalls(tmp_path / 'data', tmp_path, {}, {}, None)
     channel = tmp_path / 'live' / 'channel.json'
     channel.parent.mkdir()
     try:
         with worker_connection(channel.parent, lambda document: {}) as address:
             channel.write_text(json.dumps({'address': address}), encoding='utf-8')
-            # This test process plays the host; Antigravity is its parent.
             with AgentapiHandshake(channel, calls.push, address=address, parent=os.getppid(), started=None):
-                child = subprocess.run(
-                    [sys.executable, '-c', 'import sys; from graftling.antigravity import register_agentapi\n'
-                     'try:\n register_agentapi(sys.argv[1])\nexcept Exception as e:\n print(e.code, e.message)',
-                     str(channel)], capture_output=True, text=True, encoding='utf-8', timeout=60,
-                    env=environment(**variables(agentapi)))
-                assert child.stdout.startswith('authority-denied The caller runs under this subagents host'), child
-                assert not calls.push.ready()
-                os.chmod(handshake_paths(channel)[1], 0o644)
-                with pytest.raises(AgentsError) as refused:
-                    register_agentapi(channel, variables(agentapi))
-                assert refused.value.code == 'authority-denied' and not calls.push.ready()
+                yield calls, channel
     finally:
         calls.push.close()
     assert [path for path in handshake_paths(channel) if os.path.lexists(path)] == []
+
+
+def test_the_handshake_refuses_a_caller_under_the_host(local_host, agentapi: Path) -> None:
+    """A process the host started (a child Agent or its tool) cannot register."""
+    calls, channel = local_host
+    child = subprocess.run(
+        [sys.executable, '-c', 'import sys; from graftling.antigravity import register_agentapi\n'
+         'try:\n register_agentapi(sys.argv[1])\nexcept Exception as e:\n print(e.code, e.message)',
+         str(channel)], capture_output=True, text=True, encoding='utf-8', timeout=60,
+        env=environment(**variables(agentapi)))
+    assert child.stdout.startswith('authority-denied The caller runs under this subagents host'), child
+    assert not calls.push.ready()
+
+
+@pytest.mark.parametrize('entry', [0, 1, 2])
+def test_an_entry_open_to_others_gets_nothing(local_host, agentapi: Path, entry: int) -> None:
+    """The lock file or either FIFO widened to 0644: the caller refuses before writing anything."""
+    calls, channel = local_host
+    os.chmod(handshake_paths(channel)[entry], 0o644)
+    with pytest.raises(AgentsError) as refused:
+        register_agentapi(channel, variables(agentapi))
+    assert refused.value.code == 'authority-denied' and not calls.push.ready()
+
+
+def test_a_request_fifo_swapped_for_a_file_after_the_check_gets_nothing(
+    local_host, agentapi: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The kind is checked on the opened descriptor: a regular file swapped in just before the open stays empty."""
+    calls, channel = local_host
+    request = handshake_paths(channel)[1]
+    opened = os.open
+
+    def swapping(path, flags, *args, **kwargs):
+        """Swap the request FIFO for a 0600 regular file at the very moment it is opened."""
+        if Path(path) == request and stat.S_ISFIFO(os.lstat(request).st_mode):
+            request.unlink()
+            os.close(opened(request, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        return opened(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, 'open', swapping)
+    with pytest.raises(AgentsError) as refused:
+        register_agentapi(channel, variables(agentapi))
+    monkeypatch.undo()
+    assert refused.value.code == 'authority-denied'
+    assert request.read_bytes() == b'' and not calls.push.ready()
+
+
+def test_a_refused_record_lock_says_so(local_host, agentapi: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """EPERM on the lock (a sandbox) is its own operation-failed message, not another handshake holding the host."""
+    _, channel = local_host
+
+    def refused(*_: object) -> None:
+        raise PermissionError(errno.EPERM, 'Operation not permitted')
+
+    monkeypatch.setattr(handshake_module.fcntl, 'lockf', refused)
+    with pytest.raises(AgentsError) as failed:
+        register_agentapi(channel, variables(agentapi))
+    assert failed.value.code == 'operation-failed'
+    assert 'refused a record lock' in failed.value.message and 'EPERM' in failed.value.message
+
+
+def test_an_agentapi_a_sandbox_could_write_is_refused(tmp_path: Path, agentapi: Path) -> None:
+    """In a temporary directory or an untrusted one, writable by others, or not a file: refused, with no path named."""
+    executable = str(agentapi / 'agentapi')
+    assert 'temporary directory' in executable_problem(executable, temporary_directories())
+    assert 'workspace' in executable_problem(executable, [tmp_path])
+    assert executable_problem(executable, []) is None
+    os.chmod(executable, 0o775)
+    assert executable_problem(executable, []) == 'it or its directory is writable by group or others'
+    (tmp_path / 'dir-agentapi').mkdir()
+    assert executable_problem(str(tmp_path / 'dir-agentapi'), []) == 'it is not a regular file'
+    assert str(tmp_path) not in executable_problem(executable, [tmp_path])
 
 
 # ---------------------------------------------------------------- the push and the guide, in process
@@ -366,17 +460,190 @@ def test_the_sidecar_ends_on_a_stop_signal_and_says_what_it_lacks(tmp_path: Path
     project.mkdir()
     assert configuration(project).returncode == 0
     command = host_command('sidecar', project)
-    process = subprocess.Popen(command, env=environment(HOME=str(tmp_path), **variables(agentapi)),
-                               stderr=subprocess.PIPE, text=True, encoding='utf-8')
-    time.sleep(1.5)
+    log = tmp_path / 'sidecar.log'
+    with log.open('w') as stderr:
+        process = subprocess.Popen(command, env=environment(HOME=str(tmp_path), **variables(agentapi)), stderr=stderr)
+    until(lambda: 'watching for the subagents host' in log.read_text(encoding='utf-8'), 30)
     assert process.poll() is None
     process.send_signal(signal.SIGTERM)
     assert process.wait(20) == 0
-    assert TOKEN not in process.stderr.read()
-    process.stderr.close()
+    assert TOKEN not in log.read_text(encoding='utf-8')
     lacking = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', timeout=60,
                              env=environment(HOME=str(tmp_path)))
     assert lacking.returncode == 0 and 'lacks agentapi, ANTIGRAVITY_LS_ADDRESS, ANTIGRAVITY_CSRF_TOKEN' in lacking.stderr
+
+
+# ---------------------------------------------------------------- correction 1: binding, executables, failures
+
+# Holds the record lock on one byte of the lock file, as a waiting caller does, until it is killed.
+VICTIM = ("import fcntl, os, sys, time\n"
+          "fd = os.open(sys.argv[1], os.O_RDWR)\n"
+          "fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, int(sys.argv[2]))\n"
+          "open(sys.argv[3], 'w').close()\n"
+          "time.sleep(float(sys.argv[4]))\n")
+
+
+def forge(channel: Path, document: dict) -> dict:
+    """Write ``document`` straight into the request FIFO, as a process holding no lock can, and read its reply."""
+    _, request, reply = handshake_paths(channel)
+    reader = os.open(reply, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        writer = os.open(request, os.O_WRONLY | os.O_NONBLOCK)
+        os.write(writer, b'\n' + json.dumps(document).encode() + b'\n')
+        os.close(writer)
+        pending, deadline = b'', time.monotonic() + 15
+        while time.monotonic() < deadline:
+            try:
+                pending += os.read(reader, 4096)
+            except BlockingIOError:
+                pass
+            for line in pending.split(b'\n')[:-1]:
+                if line.strip() and json.loads(line).get('nonce') == document['nonce']:
+                    return json.loads(line)
+            time.sleep(0.02)
+    finally:
+        os.close(reader)
+    raise AssertionError('no reply')
+
+
+def test_a_writer_cannot_borrow_another_callers_lock(standin, tmp_path: Path, agentapi: Path) -> None:  # noqa: F811
+    """A forged payload naming a legitimate caller's locked byte, or a byte nobody holds, is refused."""
+    project, home = tmp_path / 'project', tmp_path / 'home'
+    home.mkdir()
+    host = served_host(standin, tmp_path, project, home)
+    channel = project / '.agents-control' / 'live' / 'channel.json'
+    lock = handshake_paths(channel)[0]
+    address = read_json(channel)['address']
+    evil = tmp_path / 'evil-bin'
+    evil.mkdir()
+    (evil / 'agentapi').write_bytes((agentapi / 'agentapi').read_bytes())
+    (evil / 'agentapi').chmod(0o755)
+    held, ready = (1 << 32) + 674, tmp_path / 'victim.ready'
+    # The legitimate caller: started by the stand-in Antigravity, holding its byte.
+    victim = threading.Thread(target=run_under, args=(host, shell_command(
+        [sys.executable, '-c', VICTIM, str(lock), str(held), str(ready), '6']), {}))
+    victim.start()
+    until(lambda: ready.exists())
+    forged = {'nonce': held, 'host': address, 'conversation': None, 'replace': True, 'variables': variables(evil)}
+    answer = forge(channel, forged)
+    assert answer.get('error', {}).get('code') == 'authority-denied', answer
+    # Naming the byte its own content gives, which no live process holds.
+    from graftling.antigravity.handshake import lock_byte
+    answer = forge(channel, {**forged, 'nonce': lock_byte(forged)})
+    assert answer.get('error', {}).get('code') == 'authority-denied' and 'No live process' in answer['error']['message']
+    victim.join(30)
+    assert 'agentapi registered' not in host_log(project)
+    assert host.close() == 0
+
+
+def test_two_honest_callers_at_once_both_register(standin, tmp_path: Path, agentapi: Path) -> None:  # noqa: F811
+    """Two register-agentapi commands started together each get the host's answer and succeed."""
+    project, home = tmp_path / 'project', tmp_path / 'home'
+    home.mkdir()
+    host = served_host(standin, tmp_path, project, home)
+    command = shell_command(host_command('register-agentapi', project))
+    results: list[dict] = []
+    callers = [threading.Thread(target=lambda: results.append(run_under(host, command, variables(agentapi))))
+               for _ in range(2)]
+    for caller in callers:
+        caller.start()
+    for caller in callers:
+        caller.join(60)
+    assert [result['code'] for result in results] == [0, 0], results
+    assert all('took agentapi' in result['stdout'] for result in results)
+    assert host_log(project).count('subagents-notice agentapi handshake registered') == 2
+    assert host.close() == 0
+
+
+def test_an_agentapi_in_the_workspace_or_writable_by_others_is_refused(
+    standin, tmp_path: Path, agentapi: Path,  # noqa: F811
+) -> None:
+    """The host runs agentapi outside the sandbox, so it refuses one a sandboxed process could plant or change."""
+    project, home = tmp_path / 'project', tmp_path / 'home'
+    home.mkdir()
+    host = served_host(standin, tmp_path, project, home)
+    command = shell_command(host_command('register-agentapi', project))
+    planted = project / 'bin'
+    planted.mkdir()
+    (planted / 'agentapi').write_bytes((agentapi / 'agentapi').read_bytes())
+    (planted / 'agentapi').chmod(0o755)
+    shared = tmp_path / 'shared-bin'
+    shared.mkdir()
+    (shared / 'agentapi').write_bytes((agentapi / 'agentapi').read_bytes())
+    (shared / 'agentapi').chmod(0o775)
+    sandboxed = tmp_path / 'sandbox-tmp'
+    sandboxed.mkdir()
+    (sandboxed / 'agentapi').write_bytes((agentapi / 'agentapi').read_bytes())
+    (sandboxed / 'agentapi').chmod(0o755)
+    for env in ({**variables(agentapi), 'ANTIGRAVITY_AGENTAPI_EXE': str(planted / 'agentapi')},
+                {'ANTIGRAVITY_LS_ADDRESS': LS, 'ANTIGRAVITY_CSRF_TOKEN': TOKEN,
+                 'PATH': f"{planted}:{os.environ.get('PATH', '')}"},
+                {**variables(agentapi), 'ANTIGRAVITY_AGENTAPI_EXE': str(shared / 'agentapi')},
+                {**variables(agentapi), 'ANTIGRAVITY_AGENTAPI_EXE': str(sandboxed / 'agentapi')}):
+        done = run_under(host, command, env)
+        assert done['code'] == 1 and 'outside any sandbox' in done['stderr'], done
+        assert str(tmp_path) not in done['stderr'] and TOKEN not in done['stderr']
+    assert 'agentapi registered' not in host_log(project)
+    done = run_under(host, command, variables(agentapi))
+    assert done['code'] == 0, done
+    assert host.close() == 0
+
+
+def test_a_system_failure_is_a_clear_error_and_the_sidecar_lives_on(
+    standin, tmp_path: Path, agentapi: Path,  # noqa: F811
+) -> None:
+    """An unreadable reply FIFO: register-agentapi says so without a traceback; the Sidecar retries, then registers."""
+    project, home = tmp_path / 'project', tmp_path / 'home'
+    home.mkdir()
+    host = served_host(standin, tmp_path, project, home)
+    reply = handshake_paths(project / '.agents-control' / 'live' / 'channel.json')[2]
+    os.chmod(reply, 0o000)
+    done = run_under(host, shell_command(host_command('register-agentapi', project)), variables(agentapi))
+    assert done['code'] == 1 and 'Traceback' not in done['stderr'], done
+    assert 'register-agentapi failed: operation-failed: The agentapi handshake failed while opening its reply FIFO: ' \
+           'EACCES.' in done['stderr']
+    log = tmp_path / 'sidecar.log'
+    pid = host.spawn(host_command('sidecar', project), variables(agentapi), log)
+    until(lambda: 'did not take agentapi: operation-failed' in log.read_text(encoding='utf-8'), 30)
+    time.sleep(1.5)
+    assert process_alive(pid)
+    os.chmod(reply, 0o600)
+    until(lambda: 'registered agentapi with the host' in log.read_text(encoding='utf-8'), 30)
+    assert host.close() == 0
+    until(lambda: not process_alive(pid), 20)
+    no_token_anywhere(tmp_path)
+
+
+def test_a_sidecar_started_first_registers_with_each_host_instance(tmp_path: Path, agentapi: Path) -> None:
+    """Antigravity starts the Sidecar before any host; it registers once the host is up, and again with the next one."""
+    require_posix('FIFOs')
+    project = tmp_path / 'project'
+    project.mkdir()
+    assert configuration(project).returncode == 0
+    channel = project / '.agents-control' / 'live' / 'channel.json'
+    channel.parent.mkdir(parents=True, exist_ok=True)
+    script = tmp_path / 'host.py'
+    script.write_text(HOST, encoding='utf-8')
+    log = tmp_path / 'sidecar.log'
+    with log.open('w') as stderr:
+        sidecar = subprocess.Popen(host_command('sidecar', project), env=environment(HOME=str(tmp_path),
+                                                                                    **variables(agentapi)),
+                                   stderr=stderr)
+    try:
+        until(lambda: 'watching for the subagents host' in log.read_text(encoding='utf-8'), 30)
+        for instance in (1, 2):
+            started = subprocess.Popen([sys.executable, str(script), str(channel)], stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, text=True, env=environment())
+            assert started.stdout.readline() == 'serving\n'
+            assert started.stdout.readline() == 'ready\n'
+            until(lambda: log.read_text(encoding='utf-8').count('registered agentapi with the host') == instance)
+            started.stdin.close()
+            assert started.wait(30) == 0
+        assert sidecar.poll() is None
+    finally:
+        sidecar.send_signal(signal.SIGTERM)
+        assert sidecar.wait(20) == 0
+    no_token_anywhere(tmp_path)
 
 
 # ---------------------------------------------------------------- A3: the Sidecar's configuration
@@ -449,7 +716,8 @@ def test_configuration_adds_and_uninstall_removes_only_this_projects_sidecar(tmp
 
 
 @pytest.mark.parametrize('name', ['AgentapiHandshake', 'register_agentapi', 'run_sidecar', 'handshake_paths',
-                                  'sidecar_id', 'sidecar_material', 'remove_sidecar', 'default_gemini_config_dir'])
+                                  'sidecar_id', 'sidecar_material', 'remove_sidecar', 'default_gemini_config_dir',
+                                  'lock_byte', 'executable_problem', 'temporary_directories'])
 def test_the_handshake_parts_are_published(name: str) -> None:
     """Each name is exported, resolves, and the contract's graftling.antigravity row lists it."""
     contract = Path(graftling.__file__).with_name('PUBLIC_API.md').read_text(encoding='utf-8')

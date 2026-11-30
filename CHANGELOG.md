@@ -41,14 +41,22 @@ The version number is unchanged until the release (672).
   and the new `uninstall --project <dir>` removes exactly that again. The Sidecar
   (`sidecar --project <dir>`) and the new `register-agentapi --project <dir>` hand their
   own `agentapi` variables to the live host through a 0600 FIFO handshake beside its
-  channel file (no socket, no regular file holds a value); the host checks the caller
-  (a kernel-owned record lock, descent from the Antigravity process and not from the
-  host, the served conversation) and pushes what is pending at once. While the host has
+  channel file (no socket, no regular file holds a value; the caller checks each opened
+  entry). The host takes the caller from the kernel as the owner of a record lock on a
+  byte derived from the request's content, accepts only a caller descended from the
+  Antigravity process and not from the host (and, for a caller naming its conversation,
+  the served one), refuses an `agentapi` a sandboxed process could have planted or
+  changed (in the project, the data root or a temporary directory, writable by others,
+  not a regular file; checked again at every push), and pushes what is pending at once.
+  Every failure of `register-agentapi` is one line and a non-zero exit, never a
+  traceback; the Sidecar logs it and tries again. While the host has
   none, the plugin's `SessionStart` and new `PreInvocation` hooks ask the served
   conversation once, with `injectSteps`, to run `register-agentapi`. New in
   `graftling.antigravity`: `AgentapiHandshake`, `register_agentapi`, `run_sidecar`,
-  `handshake_paths`, `sidecar_id`, `sidecar_material`, `remove_sidecar` and
-  `default_gemini_config_dir`; `NoticePush` gained `register()` and `ready()` and takes
+  `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`,
+  `default_gemini_config_dir`, `executable_problem` and `temporary_directories`;
+  `AgentapiEnvironment` takes `untrusted` and gained `unsafe()`; `write_adoption`
+  replaces each file in one step; `NoticePush` gained `register()` and `ready()` and takes
   `agentapi=None`, `AgentapiEnvironment` gained `missing()`, `AntigravityCalls` the
   `guide` operation, `register_command` and `guided`, and `record_lock_owner` an optional
   byte range. The Sidecar file's fields, `PreInvocation` and the `injectSteps` shape come

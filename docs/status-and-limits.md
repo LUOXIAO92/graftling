@@ -75,13 +75,22 @@ changed in 0.2.2 and 0.2.4, after the real shutdown runs.
   it, which cannot detect a tool call that removes the marker from its own environment
   first ([How a call is verified](install/antigravity.md#how-a-call-is-verified)).
 - An Antigravity host pushes notices into its idle conversation with `agentapi
-  send-message` only once it has `agentapi`. Real `agy` starts the server without it
-  (Task 672), so it comes from the managed Sidecar or from the conversation running
+  send-message` only once it has `agentapi`. Real `agy` starts the server without it,
+  so it comes from the managed Sidecar or from the conversation running
   `register-agentapi` once; neither has run in a real session, and the Sidecar file's
   fields and the hook output that asks the conversation are taken from the
   specification, not from Antigravity's documentation. Until then, or when a push fails,
   the notices arrive with `wait`, `status` or the next `subagents` result
   ([Notices](install/antigravity.md#notices)).
+- The host runs the `agentapi` a Sidecar or a conversation's command hands it outside
+  any sandbox. It refuses one inside the project, the data root or a temporary
+  directory, one writable by group or others, and one handed over by a process it
+  started; but a model command in any conversation of the same Antigravity process can
+  register by leaving out its conversation id, and any unsandboxed process of your user
+  can read the handshake's 0600 FIFOs while a request passes. The Sidecar does not
+  replace values that went stale while the host lives; running `register-agentapi`
+  does. With a data root outside the workspace and `/tmp`, the sandbox may refuse the
+  handshake ([Limits of the handshake](install/antigravity.md#limits-of-the-handshake)).
 - `workspace` on `create` narrows a child to a directory inside the caller's own, not a
   standalone sandbox; confinement depends on each Runtime's own sandbox following the
   working directory ([`PUBLIC_API.md`](../PUBLIC_API.md) section 2).

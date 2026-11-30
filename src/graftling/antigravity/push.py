@@ -19,11 +19,13 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
-from typing import TYPE_CHECKING, Callable, Mapping
+from typing import TYPE_CHECKING, Callable, Iterable, Mapping
 
 from graftling.child_env import is_antigravity_name
 
@@ -39,6 +41,47 @@ LS_ADDRESS = 'ANTIGRAVITY_LS_ADDRESS'
 CSRF_TOKEN = 'ANTIGRAVITY_CSRF_TOKEN'
 
 
+def temporary_directories() -> list[Path]:
+    """The system and user temporary directories a sandboxed process may write.
+
+    ``tempfile.gettempdir()``, ``TMPDIR`` and ``/tmp``, ``/var/tmp`` with their
+    ``/private`` forms (macOS), as far as they exist.
+    """
+    names = [tempfile.gettempdir(), os.environ.get('TMPDIR') or '', '/tmp', '/var/tmp', '/private/tmp',
+             '/private/var/tmp']
+    return [Path(name) for name in dict.fromkeys(names) if name and os.path.isdir(name)]
+
+
+def executable_problem(path: str, untrusted: Iterable[Path]) -> str | None:
+    """Why ``path`` is no ``agentapi`` to run outside a sandbox, or ``None`` when it may run.
+
+    Refused, after resolving links: not a regular file; the file or its
+    directory owned by another user than this one or root, or writable by group
+    or others; or the file inside one of ``untrusted`` (the workspace and the
+    temporary directories, where a sandboxed process can plant or change it).
+    The reason names no path. Always ``None`` on Windows, which has no handshake.
+    """
+    if os.name == 'nt':
+        return None
+    real = os.path.realpath(path)
+    try:
+        if not stat.S_ISREG(os.stat(real).st_mode):
+            return 'it is not a regular file'
+        for each in (real, os.path.dirname(real)):
+            metadata = os.stat(each)
+            if metadata.st_uid not in (os.getuid(), 0):
+                return 'it or its directory belongs to another user'
+            if metadata.st_mode & 0o022:
+                return 'it or its directory is writable by group or others'
+    except OSError:
+        return 'it cannot be read'
+    for root in untrusted:
+        root = os.path.realpath(root)
+        if real == root or real.startswith(root.rstrip(os.sep) + os.sep):
+            return 'it lies in the workspace or a temporary directory, where a sandboxed process can write'
+    return None
+
+
 class AgentapiEnvironment:
     """The start environment ``agentapi send-message`` needs, kept for the host's notice push only.
 
@@ -51,13 +94,20 @@ class AgentapiEnvironment:
     ----------
     environment
         The host's environment at start, before its ``ANTIGRAVITY_*`` variables
-        are removed (usually ``os.environ``).
+        are removed (usually ``os.environ``), or the variables a registration
+        handed over.
+    untrusted
+        For variables a possibly sandboxed process handed over: the directories
+        it may write. The ``agentapi`` found is then used only while
+        :func:`executable_problem` finds nothing, checked again at every send.
+        ``None`` (Antigravity's own start environment) checks nothing.
     """
 
-    def __init__(self, environment: Mapping[str, str]) -> None:
+    def __init__(self, environment: Mapping[str, str], *, untrusted: Iterable[Path] | None = None) -> None:
         """Copy the ``ANTIGRAVITY_*`` variables and ``PATH`` of ``environment``."""
         self._variables = {name: value for name, value in environment.items()
                            if is_antigravity_name(name) or name.upper() == 'PATH'}
+        self._untrusted = None if untrusted is None else list(untrusted)
 
     def __repr__(self) -> str:
         """Name the kept variables, never their values."""
@@ -74,12 +124,27 @@ class AgentapiEnvironment:
         return ([] if self.executable() else ['agentapi']) + [name for name in (LS_ADDRESS, CSRF_TOKEN)
                                                               if not values.get(name)]
 
+    def unsafe(self) -> str | None:
+        """Why the ``agentapi`` found may not run (:func:`executable_problem`); ``None`` when it may or none is found."""
+        found = self._found()
+        if found is None or self._untrusted is None:
+            return None
+        return executable_problem(found, self._untrusted)
+
     def executable(self) -> str | None:
         """Return the ``agentapi`` to run: ``ANTIGRAVITY_AGENTAPI_EXE`` when it names a file, else ``PATH``'s.
 
         On Windows a ``.bat`` or ``.cmd`` file counts as none: ``cmd.exe`` would
-        parse the notice text passed as an argument.
+        parse the notice text passed as an argument. With ``untrusted`` an
+        unsafe one (:meth:`unsafe`) counts as none too.
         """
+        found = self._found()
+        if found is not None and self._untrusted is not None and executable_problem(found, self._untrusted):
+            return None
+        return found
+
+    def _found(self) -> str | None:
+        """The ``agentapi`` the variables name, before any safety check."""
         named = next((value for name, value in self._variables.items() if name.upper() == AGENTAPI_EXE), None)
         if named and Path(named).is_file():
             found = named
@@ -113,7 +178,9 @@ class AgentapiEnvironment:
         """
         executable = self.executable()
         if executable is None:
-            return 'agentapi was not found (no usable ANTIGRAVITY_AGENTAPI_EXE file and none on PATH)'
+            problem = self.unsafe()
+            return (f'agentapi was refused ({problem})' if problem else
+                    'agentapi was not found (no usable ANTIGRAVITY_AGENTAPI_EXE file and none on PATH)')
         command = [executable, 'send-message', *([f'--title={title}'] if title else []), recipient, content]
         try:
             done = subprocess.run(command, env={**os.environ, **self._variables}, stdin=subprocess.DEVNULL,

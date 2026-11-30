@@ -618,7 +618,7 @@ with its own `__all__`:
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
-| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (670, unreleased; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir` (674, unreleased; 1.8) |
+| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (670, unreleased; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir`, `executable_problem`, `temporary_directories` (674, unreleased; 1.8) |
 | `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `import_native`, `import_sqlite`, `verify_sqlite` |
 
 Session reading (since 466), the parts of `session_read` (1.2) for a host or a
@@ -837,6 +837,8 @@ way.
   existing file recursively over objects: a list or scalar replaces the existing
   value, and every key the value does not name stays. An existing file that does
   not parse or hold an object raises `ValueError` naming it, and nothing is written.
+  Since 674 (unreleased) each file is replaced in one step (a temporary file beside it,
+  renamed over it, keeping an existing file's mode).
 - `kept_host_paths(config, project, defaults)` (since 0.2.5) returns, for each key
   of `defaults`, the string the host configuration at `config` already holds, or
   the default. A value inside the configuration's `cwd`, when that differs from
@@ -1363,35 +1365,61 @@ it lacks among `agentapi` (no `ANTIGRAVITY_AGENTAPI_EXE` file and none on `PATH`
 usable. `StandaloneCalls` always has a push.
 
 The handshake, POSIX only, is three entries `handshake_paths(channel_file)` beside the
-channel file, each mode 0600 and this user's: `<channel_file>.agentapi-lock` (an empty
-regular file), `<channel_file>.agentapi-in` and `<channel_file>.agentapi-out` (FIFOs). No
-socket: a conversation's `run_command` in macOS Seatbelt's standard sandbox cannot open
-one. `AgentapiHandshake(channel_file, push, *, address, parent, started)` creates them
-(replacing stale ones), answers on its own thread and removes them at `close()` (also a
-context manager). `register_agentapi(channel_file, environment=None, *, replace=True,
+channel file (so in the data root with `GRAFTLING_DATA_ROOT`), each mode 0600 and this
+user's: `<channel_file>.agentapi-lock` (an empty regular file), `<channel_file>.agentapi-in`
+and `<channel_file>.agentapi-out` (FIFOs). No socket: a conversation's `run_command` in
+macOS Seatbelt's standard sandbox cannot open one. `AgentapiHandshake(channel_file, push,
+*, address, parent, started, untrusted=())` creates them (replacing stale ones), answers on
+its own thread and removes them at `close()` (also a context manager); `untrusted` names
+directories a sandboxed process may write (`serve` passes the project and `root`), to
+which `temporary_directories()` is added. If its thread ends on a system error it writes
+one `host.log` line. `register_agentapi(channel_file, environment=None, *, replace=True,
 timeout=10.0)` sends the `ANTIGRAVITY_*` variables of `environment` (default
 `os.environ`) except `ANTIGRAVITY_CONVERSATION_ID` and `ANTIGRAVITY_SOURCE_METADATA`,
 plus `PATH`, and returns whether the host took them. It first requires that nothing is
-missing (`invalid-input` naming the names), that a live host publishes `channel_file`
-(`host-unavailable`) and that the three entries are this user's with mode 0600 and of
-their kind (`authority-denied` otherwise; nothing is written). It locks byte 0 of the
-lock file, then byte `nonce` (a random number from 2^32), opens the reply FIFO, writes one
-JSON line `{"nonce", "host", "conversation", "replace", "variables"}` to the request FIFO
-and waits for the reply line with its nonce, `{"nonce", "registered"}` or `{"nonce",
-"error": {"code", "message"}}`, whose error it raises. `host` is the channel's `address`;
-`conversation` is the caller's `ANTIGRAVITY_CONVERSATION_ID` or `null`. The host takes the
-caller's PID from the kernel as the owner of the record lock on byte `nonce`, and refuses
-with `authority-denied` unless `host` is its own address, `parent` is alive (not created
-after `started`), the caller descends from `parent` and not from the host itself, and a
-non-null `conversation` is `AntigravityCalls.served` once one is bound; variables that
-miss something are `invalid-input`. It reads no other process's memory or environment.
-Each request writes one `host.log` line without values. On Windows it raises
-`unsupported-platform`.
+missing (`invalid-input` naming the names) and that a live host publishes `channel_file`
+(`host-unavailable`). It opens each entry without following a link and checks the opened
+descriptor: of its kind, this user's, mode 0600 (`authority-denied` otherwise, nothing
+written; a missing entry or no reader is `host-unavailable`). It locks byte 0 of the lock
+file and byte `nonce` = `lock_byte(request)`: 2^32 plus the first 8 bytes (big-endian)
+of the SHA-256 of the canonical JSON (sorted keys, no spaces, ASCII) of the request's
+`host`, `conversation`, `replace` and `variables`, modulo 2^62 − 2^32, so
+2^32 ≤ `nonce` < 2^62. It opens the reply FIFO, writes a newline and one JSON line
+`{"nonce", "host", "conversation", "replace", "variables"}` to the request FIFO and waits
+for the reply line with its nonce, `{"nonce", "registered"}` or `{"nonce", "error":
+{"code", "message"}}`, whose error it raises. Every other failure is an `AgentsError`
+too, never another exception: a refused record lock (`operation-failed` saying the
+system refused it, with the `errno` name), another exchange holding byte 0 past the
+timeout, any other system error (`operation-failed` naming the step and the `errno`
+name), no reply in time. `host` is the channel's `address`; `conversation` is the
+caller's `ANTIGRAVITY_CONVERSATION_ID` or `null`. The host recomputes `lock_byte` from the
+line it read and refuses (`authority-denied`) a request whose `nonce` differs, and one
+whose byte no live process holds; otherwise the lock's owner, read from the kernel, is the
+caller. It then refuses with `authority-denied` unless `host` is its own address, `parent`
+is alive (not created after `started`), the caller descends from `parent` and not from the
+host itself, a non-null `conversation` is `AntigravityCalls.served` once one is bound (a
+check of honest callers only: a caller may send `null`), and the `agentapi` the variables
+name passes `executable_problem` for its untrusted directories; variables that miss
+something are `invalid-input`. It reads no other process's memory or environment. Each
+request writes one `host.log` line without values; an empty line is skipped and a line
+over 64 KiB is dropped up to its newline. On Windows it raises `unsupported-platform`.
+
+`executable_problem(path, untrusted)` returns why `path` may not run outside a sandbox, or
+`None`: after resolving links, not a regular file; it or its directory owned by another
+user than this one or root, or writable by group or others; or inside one of
+`untrusted`. The reason names no path. `temporary_directories()` lists
+`tempfile.gettempdir()`, `TMPDIR`, `/tmp`, `/var/tmp` and their `/private` forms that
+exist. `AgentapiEnvironment(environment, *, untrusted=None)`: with `untrusted`,
+`executable()` returns `None` for an `agentapi` that `executable_problem` refuses, checked
+again at every send (a failed send then names the reason), and `unsafe()` returns that
+reason; the start environment (`untrusted=None`) is not checked.
 
 `run_sidecar(channel_file, environment=None, *, interval=1.0, stop=None)` registers with
-`replace` false once per live host instance (channel address) of `channel_file`, tries a
-host that is not ready or does not answer again on the next check and does not ask a
-host that refused again; it returns 0 when `stop` (a `threading.Event`) is set or its
+`replace` false once per live host instance (channel address) of `channel_file`, so it
+does not refresh values that went stale while a host lives (`register-agentapi`, with
+`replace` true, does). It writes `subagents sidecar: watching ...` to stderr first,
+tries a host that is not ready, does not answer or fails in any other way again on the
+next check, and does not ask a host that refused again; it returns 0 when `stop` (a `threading.Event`) is set or its
 parent process ends, and at once, after naming what is missing, when the environment is
 not usable. It starts no process, opens no socket and never creates a conversation.
 `sidecar_id(name, project)`, `sidecar_material(gemini_config_dir, sidecar_id, command,
