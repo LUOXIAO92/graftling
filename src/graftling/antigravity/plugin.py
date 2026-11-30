@@ -25,8 +25,9 @@ CALL_MCP_TOOL = 'call_mcp_tool'
 # seen in Task 659's real session) and that the MCP ``tools/call`` arguments do not carry. It is
 # Antigravity's own, never a tool argument: it is dropped before matching and before dispatch.
 TOOL_SUMMARY = 'toolSummary'
-# The hook events the plugin registers, in the order Antigravity fires them.
-HOOK_EVENTS = ('SessionStart', 'PreToolUse', 'PostToolUse', 'Stop')
+# The hook events the plugin registers, in the order Antigravity fires them. PreInvocation (before each
+# model invocation) is named by Task 674's specification; no real run has shown it yet.
+HOOK_EVENTS = ('SessionStart', 'PreInvocation', 'PreToolUse', 'PostToolUse', 'Stop')
 _NAME = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
 _SERVER = re.compile(r'[A-Za-z0-9_-]+')
 
@@ -151,6 +152,7 @@ def antigravity_plugin(
             **server_entry, 'tools': {tool: {'eager': True} for tool in served}}}},
         str(directory / 'hooks.json'): {name: {
             'SessionStart': [handler('SessionStart')],
+            'PreInvocation': [handler('PreInvocation')],
             'PreToolUse': [{'matcher': matcher, 'hooks': [handler('PreToolUse')]}],
             'PostToolUse': [{'matcher': matcher, 'hooks': [handler('PostToolUse')]}],
             'Stop': [handler('Stop')],

@@ -152,8 +152,11 @@ environment filtering, presets, Session archiving, and reviewers.
 - An Antigravity host serves only the first conversation of its `agy` session; native
   subagents and later conversations are denied.
 - An Antigravity host wakes its idle conversation with notices through Antigravity's
-  `agentapi send-message`, shown only with stand-ins so far; when that fails, notices
-  still arrive with `wait`, `status` or the next `subagents` result.
+  `agentapi send-message`, shown only with stand-ins so far. Real `agy` does not give the
+  host `agentapi`, so a managed Sidecar that `configuration --write` adds to
+  `~/.gemini/config` (or, with `--no-sidecar`, one `register-agentapi` command the
+  conversation is asked to run) hands it over in memory; until then, or when a push
+  fails, notices still arrive with `wait`, `status` or the next `subagents` result.
 - Setting `workspace` on `create` narrows a child's working directory, not a sandbox
   boundary on its own.
 - A child continues only on the Runtime it started on; native Sessions are not

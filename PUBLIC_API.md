@@ -199,6 +199,11 @@ notes (`install/`) are public with their documented flags:
 - 0.12.0 (657): the Google Antigravity host: `python -m graftling.antigravity.host
   configuration --project <dir> [--write]`, `... serve --config <file>` and the hook
   command `python -m graftling.antigravity.hook`, with the files and keys of 1.8.
+  Unreleased (674): `... configuration --project <dir> [--write] [--gemini-config-dir
+  <dir>] [--no-sidecar]`, `... uninstall --project <dir> [--gemini-config-dir <dir>]`,
+  `... register-agentapi --project <dir> [--config <file>]` and `... sidecar --project
+  <dir> [--config <file>]`, the managed Sidecar's `sidecar.json` and `config.json` entry,
+  the hook event `PreInvocation` and the handshake entries beside `channel_file` (1.8).
 - 0.8.0 (577): the `GRAFTLING_DATA_ROOT` variable, an absolute directory,
   is the data root of every host that has no setting of its own, in place of
   `<project>/.agents-control`; it is created when missing (with its parents),
@@ -553,7 +558,9 @@ Parts for building a host or a consumer on agents (since 0.2.2), also in
 - the owner connection, the authenticated local file transport of 1.1:
   `worker_connection` serves it (`close_seconds`, since 0.2.19, caps how long its
   close waits; the default waits as before), `connection_operation` exchanges one document
-  over it, `record_lock_owner` proves a lock's owning process,
+  over it, `record_lock_owner(descriptor, start=0, length=0)` proves a lock's owning
+  process (`start` and `length`, since 674 and unreleased, choose the byte range asked
+  about; the defaults ask about the whole file as before),
   `client_native_context` reads the caller's native Session facts and
   `verify_native_context` compares them with what the host expects;
 - the progressive envelope of 1.2: `ENVELOPE_SCHEMA`, `validate_envelope(request,
@@ -611,7 +618,7 @@ with its own `__all__`:
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
-| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (670, unreleased; 1.8) |
+| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (670, unreleased; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir` (674, unreleased; 1.8) |
 | `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `import_native`, `import_sqlite`, `verify_sqlite` |
 
 Session reading (since 466), the parts of `session_read` (1.2) for a host or a
@@ -1182,8 +1189,9 @@ or created:
   graftling.antigravity.host serve --config <host configuration>`, `cwd` the project,
   on Windows from a venv also `env` as for the Claude Code host's `.mcp.json`, and
   `tools.subagents.eager: true`) and `hooks.json` (hook group `graftling` with
-  `SessionStart`, `PreToolUse`, `PostToolUse` and `Stop`, each running the hook
-  command with the event name added).
+  `SessionStart`, `PreInvocation` (674, unreleased), `PreToolUse`, `PostToolUse` and
+  `Stop`, each running the hook command with the event name added; `PreInvocation`
+  takes a flat handler list as `SessionStart` does).
 - The host configuration `antigravity-host.json` in `GRAFTLING_DATA_ROOT` when that is
   set (then `root` and `channel_file` are always that directory's), else in
   `<project>/.agents-control`. Its keys, all public: `root`, `cwd`, `channel_file`,
@@ -1193,6 +1201,22 @@ or created:
   `settings` and `runtimes` included, as `write_adoption` (1.4) merges; an existing
   file that does not parse or hold an object raises `ValueError` naming it, and
   nothing is written. A relative `GRAFTLING_DATA_ROOT` is refused naming it.
+- The managed Sidecar (674, unreleased; not on Windows, and not with `--no-sidecar`), in
+  Antigravity's user configuration directory `--gemini-config-dir` (default
+  `~/.gemini/config`, `Path.home()` read when the command runs):
+  `sidecars/<sidecar id>/sidecar.json` = `{"command": <this Python>, "args": ["-P",
+  "-m", "graftling.antigravity.host", "sidecar", "--project", <project>, ...], "cwd":
+  <project>, "restart_policy": "on-failure"}` (`--config <file>` added when the host
+  configuration is not `<project>/.agents-control/antigravity-host.json`), and
+  `config.json` merged with `{"sidecars": {<sidecar id>: {"enabled": true}}}`, every
+  other key and Sidecar kept. The id is `sidecar_id("graftling", project)`:
+  `graftling-` and the first 16 hex digits of the SHA-256 of the project's absolute
+  path, so it is stable for a project and differs between projects. A `config.json`
+  that is not an object, or whose `sidecars` is not one, raises `ValueError` naming it
+  before anything is written. `uninstall --project <dir> [--gemini-config-dir <dir>]`
+  removes that `sidecar.json`, its directory when nothing else is in it, and the
+  `config.json` entry, nothing else, and prints the changed paths as a JSON list
+  (empty when there was nothing to remove). The plugin and host files stay.
 
 **The model's tool.** Antigravity names a plugin's server `<plugin>_<server>`, so the
 model sees `mcp_graftling_graftling_subagents`, or calls `call_mcp_tool` with
@@ -1213,10 +1237,13 @@ member run marker, or an `ANTIGRAVITY_SOURCE_METADATA` whose JSON object has a
 non-empty `tool` (`authority-denied`); it has no live parent (`authority-denied`); the
 configuration is invalid; its working directory is not `cwd`; another live host owns
 `channel_file` (`host-busy`); or a `runtimes` entry or a connection is refused (each
-with its own code). It records its parent and keeps every `ANTIGRAVITY_*` variable and
-`PATH` in an `AgentapiEnvironment` for its notice push only (670, unreleased; below), then
-removes every `ANTIGRAVITY_*` variable from its own environment, so nothing it starts
-inherits one. No front-end executable is checked.
+with its own code). It records its parent and, when its environment has any
+`ANTIGRAVITY_*` variable, keeps every one and `PATH` in an `AgentapiEnvironment` for its
+notice push only (670, unreleased; below); without one (real agy, Task 672) the push
+starts with none and waits for a registration (674, unreleased). It then removes every
+`ANTIGRAVITY_*` variable from its own environment, so nothing it starts inherits one. No
+front-end executable is checked. While it serves, on POSIX, it keeps the agentapi
+handshake beside `channel_file` (below) and removes it when it stops.
 
 **The hook command.** `python -m graftling.antigravity.hook --config <host
 configuration> [--plugin <name>] [--server <key>] [--tool <name>]... <event>`
@@ -1224,8 +1251,13 @@ configuration> [--plugin <name>] [--server <key>] [--tool <name>]... <event>`
 event on stdin and always exits 0 with one JSON object on stdout: for `PreToolUse` of
 an associated tool, `{"decision": "allow"}` when the host accepted the association,
 otherwise `{"decision": "deny", "reason": ...}`; for any other tool
-`{"decision": "allow"}`; for `PostToolUse`, `SessionStart` and `Stop` `{}`. `allow`
-leaves the user's own approval rules in force; it never answers `auto_approve`. A
+`{"decision": "allow"}`; for `PostToolUse` and `Stop` `{}`. For `SessionStart` (after
+its `start`) and `PreInvocation` it sends `guide` (674, unreleased) and prints
+`{"injectSteps": [{"systemMessage": <text>}]}` when the host answers a text, else `{}`
+(also when no host answers). `allow` leaves the user's own approval rules in force; it
+never answers `auto_approve`. The event name `PreInvocation` and the `injectSteps`
+output shape come from Task 674's specification, not from Antigravity's documentation
+or a real run (`docs/install/antigravity.md`). A
 package with its own Antigravity host (GraphTraj) runs it with its own configuration,
 which must hold `channel_file` and `cwd`, and its own plugin, server and tools.
 
@@ -1250,7 +1282,13 @@ or `prepare` to its `stop` (agy runs `Stop` after every turn); `turn_changes` co
 hooks that set it, and other conversations' hooks change neither. `idle()`, called with
 `lock` held, is true when a conversation is served, its turn is not running and none of its
 calls is prepared or running. Its `stop` pokes `AntigravityCalls.push`, the
-`NoticePush` registered on it, if any (670, unreleased). Before any hook has reached
+`NoticePush` registered on it, if any (670, unreleased). `guide` (674, unreleased) takes
+`session` and `prompted` as `start` does and answers `{"guide": <text or null>}`: the
+text, which names `AntigravityCalls.register_command` (shell-quoted) and asks the
+conversation to run it once with `run_command` in the standard sandbox, is given at most
+once per conversation (`AntigravityCalls.guided`), only to the served conversation (or,
+while none is bound, to a prompted one), only while `register_command` is set and `push`
+is not `ready()`, and never otherwise. Before any hook has reached
 the host, `call` fails with `authority-denied` naming workspace trust
 (`trustedWorkspaces`) and the plugin's enablement, written once to stderr
 (`host.log`). The cwd used is the event's `cwd` when present, else the first of its
@@ -1313,8 +1351,67 @@ sending finishes on its own. A host built on
 `AntigravityCalls` (GraphTraj's) supplies its own queue's three operations and pokes
 the push when it queues a notice for the served conversation.
 
-**Shutdown** is the Claude Code host's: on input end, SIGINT or SIGTERM, the push is
-closed first, then `stop_owned` and `exit_if_owned_unconfirmed` within 10 seconds,
+**Registering agentapi (674, unreleased).** `NoticePush` takes `agentapi=None`: then no
+attempt claims anything and the notices stay pending. `register(agentapi, *,
+replace=True)` sets the environment from any thread and asks for one attempt, so what is
+pending goes at once when the served conversation is idle; with `replace` false a usable
+registered environment is kept; it returns whether `agentapi` was taken (never after
+`close()`) and writes `subagents-notice agentapi registered` to stderr. `ready()` is
+true when a registered environment is usable: `AgentapiEnvironment.missing()` names what
+it lacks among `agentapi` (no `ANTIGRAVITY_AGENTAPI_EXE` file and none on `PATH`),
+`ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN`, never a value, and is empty when
+usable. `StandaloneCalls` always has a push.
+
+The handshake, POSIX only, is three entries `handshake_paths(channel_file)` beside the
+channel file, each mode 0600 and this user's: `<channel_file>.agentapi-lock` (an empty
+regular file), `<channel_file>.agentapi-in` and `<channel_file>.agentapi-out` (FIFOs). No
+socket: a conversation's `run_command` in macOS Seatbelt's standard sandbox cannot open
+one. `AgentapiHandshake(channel_file, push, *, address, parent, started)` creates them
+(replacing stale ones), answers on its own thread and removes them at `close()` (also a
+context manager). `register_agentapi(channel_file, environment=None, *, replace=True,
+timeout=10.0)` sends the `ANTIGRAVITY_*` variables of `environment` (default
+`os.environ`) except `ANTIGRAVITY_CONVERSATION_ID` and `ANTIGRAVITY_SOURCE_METADATA`,
+plus `PATH`, and returns whether the host took them. It first requires that nothing is
+missing (`invalid-input` naming the names), that a live host publishes `channel_file`
+(`host-unavailable`) and that the three entries are this user's with mode 0600 and of
+their kind (`authority-denied` otherwise; nothing is written). It locks byte 0 of the
+lock file, then byte `nonce` (a random number from 2^32), opens the reply FIFO, writes one
+JSON line `{"nonce", "host", "conversation", "replace", "variables"}` to the request FIFO
+and waits for the reply line with its nonce, `{"nonce", "registered"}` or `{"nonce",
+"error": {"code", "message"}}`, whose error it raises. `host` is the channel's `address`;
+`conversation` is the caller's `ANTIGRAVITY_CONVERSATION_ID` or `null`. The host takes the
+caller's PID from the kernel as the owner of the record lock on byte `nonce`, and refuses
+with `authority-denied` unless `host` is its own address, `parent` is alive (not created
+after `started`), the caller descends from `parent` and not from the host itself, and a
+non-null `conversation` is `AntigravityCalls.served` once one is bound; variables that
+miss something are `invalid-input`. It reads no other process's memory or environment.
+Each request writes one `host.log` line without values. On Windows it raises
+`unsupported-platform`.
+
+`run_sidecar(channel_file, environment=None, *, interval=1.0, stop=None)` registers with
+`replace` false once per live host instance (channel address) of `channel_file`, tries a
+host that is not ready or does not answer again on the next check and does not ask a
+host that refused again; it returns 0 when `stop` (a `threading.Event`) is set or its
+parent process ends, and at once, after naming what is missing, when the environment is
+not usable. It starts no process, opens no socket and never creates a conversation.
+`sidecar_id(name, project)`, `sidecar_material(gemini_config_dir, sidecar_id, command,
+cwd)` (the two files as `write_adoption` material, nothing written; `ValueError` as
+above), `remove_sidecar(gemini_config_dir, sidecar_id)` (the changed paths) and
+`default_gemini_config_dir()` let another host (GraphTraj's) configure its own Sidecar
+with its own name and host module.
+
+The commands: `register-agentapi --project <dir> [--config <file>]` finds the host
+configuration (`--config`, else the `GRAFTLING_DATA_ROOT` one when that variable is set,
+else `<project>/.agents-control/antigravity-host.json`), runs `register_agentapi` with
+its own environment and exits 0 printing whether the host took them, or 1 with
+`register-agentapi failed: <code>: <message>` on stderr; no output holds a value.
+`sidecar --project <dir> [--config <file>]` runs `run_sidecar` and ends with 0 on SIGTERM,
+SIGINT or SIGHUP. The host's own `register_command` is `<this Python> -P -m
+graftling.antigravity.host register-agentapi --project <cwd>` (and `--config` when its
+configuration is elsewhere); none on Windows.
+
+**Shutdown** is the Claude Code host's: on input end, SIGINT or SIGTERM, the handshake
+entries are removed with the channel file, the push is closed, then `stop_owned` and `exit_if_owned_unconfirmed` within 10 seconds,
 the ends kept `held`, and the lines in `host.log`.
 
 ## 2. Creating a child: Runtime, preset, model, reasoning effort

@@ -32,6 +32,27 @@ The version number is unchanged until the release (672).
   `NoticePush`, for a host built on `AntigravityCalls` (GraphTraj's) to push from its own
   queue; `AntigravityCalls` gained `turn_open`, `turn_changes`, `idle()` and `push`.
   Shown with stand-in processes only (PUBLIC_API 1.8).
+- The Antigravity host gets `agentapi` after it starts (674). Real `agy` starts the
+  plugin's server with no `ANTIGRAVITY_*` variable and no `agentapi` (672), so the push
+  now starts without one and waits; notices are not claimed meanwhile. `configuration
+  --write` also writes a managed Sidecar into Antigravity's user configuration
+  (`--gemini-config-dir`, default `~/.gemini/config`: `sidecars/<id>/sidecar.json` and
+  `sidecars.<id>.enabled` in `config.json`, other entries kept; `--no-sidecar` skips it),
+  and the new `uninstall --project <dir>` removes exactly that again. The Sidecar
+  (`sidecar --project <dir>`) and the new `register-agentapi --project <dir>` hand their
+  own `agentapi` variables to the live host through a 0600 FIFO handshake beside its
+  channel file (no socket, no regular file holds a value); the host checks the caller
+  (a kernel-owned record lock, descent from the Antigravity process and not from the
+  host, the served conversation) and pushes what is pending at once. While the host has
+  none, the plugin's `SessionStart` and new `PreInvocation` hooks ask the served
+  conversation once, with `injectSteps`, to run `register-agentapi`. New in
+  `graftling.antigravity`: `AgentapiHandshake`, `register_agentapi`, `run_sidecar`,
+  `handshake_paths`, `sidecar_id`, `sidecar_material`, `remove_sidecar` and
+  `default_gemini_config_dir`; `NoticePush` gained `register()` and `ready()` and takes
+  `agentapi=None`, `AgentapiEnvironment` gained `missing()`, `AntigravityCalls` the
+  `guide` operation, `register_command` and `guided`, and `record_lock_owner` an optional
+  byte range. The Sidecar file's fields, `PreInvocation` and the `injectSteps` shape come
+  from the specification and have not run in a real `agy` session (PUBLIC_API 1.8).
 
 ## 0.12.0 (incompatible)
 

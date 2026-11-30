@@ -151,15 +151,17 @@ def connection_operation(
         ) from error
 
 
-def record_lock_owner(descriptor: int) -> int:
+def record_lock_owner(descriptor: int, start: int = 0, length: int = 0) -> int:
     """Read the POSIX write-lock owner from the kernel, failing closed elsewhere.
 
     Darwin and Linux use different native ``struct flock`` field orderings.
     The client holds a whole-file lock until it consumes the host response.
+    ``start`` and ``length`` choose the byte range asked about (``length`` 0:
+    to the end of the file).
     Windows has no such record; there it refuses like any other platform.
     """
     from graftling._channel_posix import record_lock_owner as read_owner
-    return read_owner(descriptor)
+    return read_owner(descriptor, start, length)
 
 
 @contextmanager

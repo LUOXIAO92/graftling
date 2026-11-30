@@ -38,8 +38,13 @@ run outside Antigravity or from a model tool call, Antigravity subagents, manage
 starting a host, and a second host), `main_notices` and returning notices when a call is
 cancelled, the push of notices into the idle conversation with a stand-in `agentapi`
 (merging, `wait` first, no push to another conversation or while stopping, and every
-failure falling back to `main_notices`), plus enforcement that `antigravity` is never a
-child and `ANTIGRAVITY_*` never reaches one. The push has not run in a real `agy` session.
+failure falling back to `main_notices`), the host started with no `ANTIGRAVITY_*` and no
+`agentapi` (as real `agy` starts it) getting `agentapi` from a stand-in managed Sidecar or
+from `register-agentapi` over its 0600 FIFO handshake and then pushing what waited, the
+handshake's refusals, the Sidecar's install and removal in a temporary Antigravity
+configuration directory, and no regular file holding the CSRF token, plus enforcement
+that `antigravity` is never a child and `ANTIGRAVITY_*` never reaches one. Neither the
+push, the Sidecar, `PreInvocation` nor `injectSteps` has run in a real `agy` session.
 The 2.0 desktop app and the IDE share the CLI's plugin contract and have not been tried
 ([Antigravity](install/antigravity.md)).
 
@@ -70,8 +75,11 @@ changed in 0.2.2 and 0.2.4, after the real shutdown runs.
   it, which cannot detect a tool call that removes the marker from its own environment
   first ([How a call is verified](install/antigravity.md#how-a-call-is-verified)).
 - An Antigravity host pushes notices into its idle conversation with `agentapi
-  send-message` only when the server Antigravity starts can find `agentapi`; that has not
-  been observed in a real session. Otherwise each push fails, is logged in `host.log`, and
+  send-message` only once it has `agentapi`. Real `agy` starts the server without it
+  (Task 672), so it comes from the managed Sidecar or from the conversation running
+  `register-agentapi` once; neither has run in a real session, and the Sidecar file's
+  fields and the hook output that asks the conversation are taken from the
+  specification, not from Antigravity's documentation. Until then, or when a push fails,
   the notices arrive with `wait`, `status` or the next `subagents` result
   ([Notices](install/antigravity.md#notices)).
 - `workspace` on `create` narrows a child to a directory inside the caller's own, not a

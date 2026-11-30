@@ -2,13 +2,19 @@
 
 ``python -m graftling.antigravity.hook --config <host configuration> [--plugin
 <name>] [--server <key>] [--tool <name>]... <event>``, where ``<event>`` is
-``SessionStart``, ``PreToolUse``, ``PostToolUse`` or ``Stop``. Antigravity
+``SessionStart``, ``PreInvocation``, ``PreToolUse``, ``PostToolUse`` or ``Stop``. Antigravity
 writes the event's JSON on stdin; this prints one JSON object on stdout and
 exits 0. Only a call of this plugin's own server's tools is associated
 (:func:`graftling.antigravity.tool_target`); ``PreToolUse`` answers ``allow``
 for it when the host accepted the association, which leaves the user's own
 approval rules in force, and ``deny`` with the reason otherwise. Every other
 tool call gets ``allow`` (``{}`` after it), unchanged.
+
+``SessionStart`` and ``PreInvocation`` ask the host whether to guide the
+conversation to register ``agentapi`` (operation ``guide``); when it answers
+with a text, the hook prints ``{"injectSteps": [{"systemMessage": <text>}]}``
+(:func:`guidance`), else ``{}``. That output shape is taken from Task 674's
+specification, not from Antigravity's documentation or a real run.
 
 The configuration names the host's ``channel_file`` and ``cwd``; a host such
 as GraphTraj's passes its own configuration, plugin, server and tools.
@@ -63,6 +69,11 @@ def missing_host(channel_file: Path) -> str:
                 f"{channel_file.parent.parent / 'host.log'}.")
 
 
+def guidance(text: str) -> dict:
+    """The hook output that adds ``text`` to the conversation as a system message (unverified in a real run)."""
+    return {'injectSteps': [{'systemMessage': text}]}
+
+
 def handle(event_name: str, event: object, config: dict, plugin: str, server: str, tools: tuple[str, ...]) -> dict:
     """Return the hook's stdout document for one event."""
     pre = event_name == 'PreToolUse'
@@ -76,11 +87,25 @@ def handle(event_name: str, event: object, config: dict, plugin: str, server: st
         print(reason, file=sys.stderr)
         return {'decision': 'deny', 'reason': reason} if pre else {}
     session = event.get('conversationId')
-    if event_name == 'SessionStart':
+    if event_name in ('SessionStart', 'PreInvocation'):
         # agy gives a native subagent's conversation an empty lastUserInput in every hook (659); its start
-        # and its PreToolUse (prompted, below) never make it the conversation the host serves.
-        document = {'operation': 'start', 'session': session, 'prompted': event.get('lastUserInput') != ''}
-    elif event_name == 'Stop':
+        # and its PreToolUse (prompted, below) never make it the conversation the host serves, nor is it guided.
+        prompted = event.get('lastUserInput') != ''
+        documents = [{'operation': 'guide', 'session': session, 'prompted': prompted}]
+        if event_name == 'SessionStart':
+            documents.insert(0, {'operation': 'start', 'session': session, 'prompted': prompted})
+        endpoint = live_channel(Path(config['channel_file']))
+        try:
+            if endpoint is None:
+                raise AgentsError('host-unavailable', missing_host(Path(config['channel_file'])))
+            replies = [connection_operation(endpoint['address'], document, authenticate=True)
+                       for document in documents]
+        except AgentsError as error:
+            print(f'{error.code}: {error.message}', file=sys.stderr)
+            return {}
+        text = replies[-1].get('guide')
+        return guidance(text) if isinstance(text, str) and text else {}
+    if event_name == 'Stop':
         document = {'operation': 'stop', 'session': session}
     else:
         target = tool_target(event.get('toolCall'), plugin, server, tools)

@@ -12,7 +12,7 @@ from pathlib import Path
 import uuid
 
 from graftling.antigravity import tool_target
-from test_antigravity_host_657 import configuration, error_of, standin  # noqa: F401 - fixture
+from test_antigravity_host_657 import configuration, error_of, guided, standin  # noqa: F401 - fixture
 
 TOOL = 'mcp_graftling_graftling_subagents'
 
@@ -48,7 +48,7 @@ def test_a_real_agy_call_is_associated_and_served(standin) -> None:
     """agy's PreToolUse (toolSummary in args) prepares the call the MCP request without it consumes."""
     host = standin()
     project, session = host.project, str(uuid.uuid4())
-    assert host.hook('SessionStart', agy_event('SessionStart', session, project)) == {}
+    assert host.hook('SessionStart', agy_event('SessionStart', session, project)) == guided(project)
     assert host.hook('Stop', stop_event(session, project)) == {}          # agy: Stop after the first turn
     request = {'action': 'discover'}
     assert host.hook('PreToolUse', agy_event('PreToolUse', session, project, request)) == {'decision': 'allow'}
@@ -68,7 +68,7 @@ def test_tool_summary_in_the_mcp_arguments_never_reaches_the_feature(standin) ->
     host = standin()
     project, session = host.project, str(uuid.uuid4())
     request = {'action': 'execute', 'feature': 'models', 'arguments': {'runtime': 'claude'}}
-    assert host.hook('SessionStart', agy_event('SessionStart', session, project)) == {}
+    assert host.hook('SessionStart', agy_event('SessionStart', session, project)) == guided(project)
     assert host.hook('PreToolUse', agy_event('PreToolUse', session, project, request)) == {'decision': 'allow'}
     result = host.call({**request, 'toolSummary': 'List models'})
     assert 'toolSummary' not in str(result['structuredContent']), result
@@ -83,7 +83,7 @@ def test_a_native_subagent_without_any_parent_marker_is_denied_and_never_served(
     field, an empty lastUserInput (659's real records). Its call is denied at PreToolUse and nothing runs."""
     host = standin()
     project, top, sub = host.project, str(uuid.uuid4()), str(uuid.uuid4())
-    assert host.hook('SessionStart', agy_event('SessionStart', top, project)) == {}
+    assert host.hook('SessionStart', agy_event('SessionStart', top, project)) == guided(project)
     assert host.hook('SessionStart', agy_event('SessionStart', sub, project, lastUserInput='')) == {}
     request = {'action': 'execute', 'feature': 'create',
                'arguments': {'runtime': 'claude', 'instruction': 'Reply with exactly: 659-sub'}}
@@ -109,7 +109,7 @@ def test_only_the_first_conversation_of_the_agy_session_is_served(standin) -> No
     assert host.hook('SessionStart', agy_event('SessionStart', first, project, lastUserInput='')) == {}
     decision = host.hook('PreToolUse', agy_event('PreToolUse', first, project, discover, lastUserInput=''))
     assert decision['decision'] == 'deny' and 'start it again' in decision['reason'], decision
-    assert host.hook('SessionStart', agy_event('SessionStart', later, project)) == {}
+    assert host.hook('SessionStart', agy_event('SessionStart', later, project)) == guided(project)
     assert host.hook('PreToolUse', agy_event('PreToolUse', later, project, discover)) == {'decision': 'allow'}
     assert not host.call(discover)['isError']
     other = str(uuid.uuid4())

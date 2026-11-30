@@ -7,6 +7,12 @@ from its own environment, so no child Agent, child MCP server or tool shell gets
 one. :class:`NoticePush` then runs exactly ``agentapi send-message
 [--title=<title>] <served conversation> <content>`` and nothing else: no other
 recipient and never a command that creates a conversation.
+
+Real ``agy`` starts a plugin's MCP server with no ``ANTIGRAVITY_*`` variable
+(Task 672), so the push may start without an environment and get one later
+through :meth:`NoticePush.register`, which
+:class:`graftling.antigravity.AgentapiHandshake` calls for a managed Sidecar or
+a ``register-agentapi`` command run by the served conversation.
 """
 from __future__ import annotations
 
@@ -28,6 +34,9 @@ if TYPE_CHECKING:
 AGENTAPI_EXE = 'ANTIGRAVITY_AGENTAPI_EXE'
 # How long one send-message may run before it counts as failed.
 SEND_TIMEOUT = 30.0
+# The variables a usable environment names besides an agentapi executable.
+LS_ADDRESS = 'ANTIGRAVITY_LS_ADDRESS'
+CSRF_TOKEN = 'ANTIGRAVITY_CSRF_TOKEN'
 
 
 class AgentapiEnvironment:
@@ -53,6 +62,17 @@ class AgentapiEnvironment:
     def __repr__(self) -> str:
         """Name the kept variables, never their values."""
         return f'AgentapiEnvironment(variables={sorted(self._variables)})'
+
+    def missing(self) -> list[str]:
+        """Name what a ``send-message`` needs and this environment lacks; empty when it is usable.
+
+        The names are ``agentapi`` (no usable ``ANTIGRAVITY_AGENTAPI_EXE`` file
+        and none on ``PATH``), ``ANTIGRAVITY_LS_ADDRESS`` and
+        ``ANTIGRAVITY_CSRF_TOKEN``; never a value.
+        """
+        values = {name.upper(): value for name, value in self._variables.items()}
+        return ([] if self.executable() else ['agentapi']) + [name for name in (LS_ADDRESS, CSRF_TOKEN)
+                                                              if not values.get(name)]
 
     def executable(self) -> str | None:
         """Return the ``agentapi`` to run: ``ANTIGRAVITY_AGENTAPI_EXE`` when it names a file, else ``PATH``'s.
@@ -118,6 +138,10 @@ class NoticePush:
     ``text`` values, joined by blank lines, as one ``send-message`` to that
     conversation, and to no other.
 
+    While no environment is registered (``agentapi`` is ``None``) no attempt
+    claims anything: the notices stay pending for ``wait``, ``status``,
+    ``main_notices`` or the push that :meth:`register` starts.
+
     Exit code 0 settles them with ``settle(session, notices)`` and counts the
     conversation's turn as running until its next ``Stop``. A missing
     ``agentapi``, a timeout or another exit code gives them back with
@@ -134,7 +158,8 @@ class NoticePush:
         so the served conversation's ``Stop`` pokes it; the consumer pokes it
         when it queues a notice for that conversation.
     agentapi
-        The environment kept at the host's start.
+        The environment kept at the host's start, or ``None`` until
+        :meth:`register` gives one.
     claim
         ``claim(session) -> notices``: take the conversation's pending notices,
         each a dict with ``id`` and ``text``, so no result carries them
@@ -152,7 +177,7 @@ class NoticePush:
     def __init__(
         self,
         calls: AntigravityCalls,
-        agentapi: AgentapiEnvironment,
+        agentapi: AgentapiEnvironment | None,
         claim: Callable[[str], list[dict]],
         settle: Callable[[str, list[dict]], None],
         requeue: Callable[[str, list[dict]], None],
@@ -180,6 +205,29 @@ class NoticePush:
             self.poked = True
             self.changed.notify_all()
 
+    def ready(self) -> bool:
+        """Whether an environment is registered and usable (:meth:`AgentapiEnvironment.missing` is empty)."""
+        with self.changed:
+            agentapi = self.agentapi
+        return agentapi is not None and not agentapi.missing()
+
+    def register(self, agentapi: AgentapiEnvironment, *, replace: bool = True) -> bool:
+        """Use ``agentapi`` from now on and ask for one attempt, which pushes what is pending at once.
+
+        Safe from any thread. With ``replace`` false a usable registered
+        environment is kept. Returns whether ``agentapi`` was taken; after
+        :meth:`close` it never is. Writes one line without values to stderr.
+        """
+        with self.changed:
+            kept = self.agentapi
+            if self.closed or not replace and kept is not None and not kept.missing():
+                return False
+            self.agentapi = agentapi
+            self.poked = True
+            self.changed.notify_all()
+        self._log('subagents-notice agentapi registered')
+        return True
+
     def close(self) -> None:
         """Stop pushing: no new attempt starts from now on (one already sending finishes on its own)."""
         with self.changed:
@@ -202,6 +250,10 @@ class NoticePush:
     def _attempt(self) -> None:
         """Claim the idle served conversation's notices, send them as one message and settle or requeue them."""
         calls = self.calls
+        with self.changed:
+            agentapi = self.agentapi
+        if agentapi is None:
+            return
         with calls.lock:
             if not calls.idle():
                 return
@@ -217,7 +269,7 @@ class NoticePush:
         try:
             with self.changed:
                 closed = self.closed
-            reason = 'the host is stopping' if closed else self.agentapi.send_message(
+            reason = 'the host is stopping' if closed else agentapi.send_message(
                 session, '\n\n'.join(notice['text'] for notice in notices), title=self.title, timeout=self.timeout)
             if reason is None:
                 self.settle(session, notices)

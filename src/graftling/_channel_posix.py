@@ -270,11 +270,13 @@ def exchange(
         raise
 
 
-def record_lock_owner(descriptor: int) -> int:
+def record_lock_owner(descriptor: int, start: int = 0, length: int = 0) -> int:
     """Read the POSIX write-lock owner from the kernel, failing closed elsewhere.
 
     Darwin and Linux use different native ``struct flock`` field orderings.
     The client holds a whole-file lock until it consumes the host response.
+    ``start`` and ``length`` choose the queried byte range (``length`` 0: to
+    the end); the owner is that of a lock overlapping it.
     """
     if sys.platform == 'darwin':
         fields = [('start', ctypes.c_int64), ('length', ctypes.c_int64),
@@ -291,6 +293,7 @@ def record_lock_owner(descriptor: int) -> int:
 
     query = FileLock()
     query.type = fcntl.F_WRLCK
+    query.start, query.length = start, length
     owner = FileLock.from_buffer_copy(fcntl.fcntl(descriptor, fcntl.F_GETLK, bytes(query)))
     if owner.type != fcntl.F_WRLCK or owner.pid <= 0:
         raise AgentsError('authority-denied', 'The CLI request has no live kernel-verified owner.')

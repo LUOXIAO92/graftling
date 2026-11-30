@@ -46,8 +46,25 @@ With `--write`, it creates:
 | --- | --- |
 | `<project>/.agents/plugins/graftling/plugin.json` | the plugin's `name` (`graftling`) and `description` |
 | `<project>/.agents/plugins/graftling/mcp_config.json` | the stdio MCP server `graftling`: this Python running `-P -m graftling.antigravity.host serve --config <host configuration>`, `cwd` set to the project, and `tools.subagents.eager: true` |
-| `<project>/.agents/plugins/graftling/hooks.json` | the hook group `graftling`: `SessionStart`, `PreToolUse`, `PostToolUse`, and `Stop`, each invoking `python -P -m graftling.antigravity.hook --config <host configuration> <event>` |
+| `<project>/.agents/plugins/graftling/hooks.json` | the hook group `graftling`: `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse`, and `Stop`, each invoking `python -P -m graftling.antigravity.hook --config <host configuration> <event>` |
 | `<project>/.agents-control/antigravity-host.json` | the host configuration: `root`, `cwd`, `channel_file`, `settings`, and optional `runtimes` |
+| `~/.gemini/config/sidecars/graftling-<16 hex digits>/sidecar.json` | the managed Sidecar: this Python running `-P -m graftling.antigravity.host sidecar --project <project>`, `cwd` the project, `restart_policy: "on-failure"` ([Notices](#notices)) |
+| `~/.gemini/config/config.json` | `"sidecars": {"graftling-<16 hex digits>": {"enabled": true}}`, merged into the file; every other setting and Sidecar stays |
+
+The Sidecar id is derived from the project's absolute path, so each project has its own.
+`--gemini-config-dir <dir>` puts the two Sidecar files in `<dir>` instead of
+`~/.gemini/config` (resolved when the command runs), and `--no-sidecar` writes neither;
+use it for a throwaway project that must not touch your Antigravity configuration. If
+`config.json` does not hold a JSON object, or its `sidecars` is not one, nothing is
+written. To remove the Sidecar again (the plugin files stay):
+
+```sh
+"$AGENTS_PYTHON" -m graftling.antigravity.host uninstall --project /path/to/project  # same --gemini-config-dir, if you used one
+```
+
+It removes that project's `sidecar.json` (and its directory when nothing else is in it)
+and its `config.json` entry, nothing else, prints the changed paths, and changes nothing
+when run again. On Windows no Sidecar is written ([Windows](#windows)).
 
 Running `configuration --write` again updates only what graftling owns and leaves
 everything else intact: your `root`, `channel_file`, `settings`, and `runtimes`, other
@@ -145,8 +162,8 @@ comes first:
 
 The push goes only to the conversation the host serves; nothing is sent before one is
 bound, to a native subagent or another conversation, and no new push starts once the host
-begins stopping. The host keeps the `ANTIGRAVITY_*` variables and `PATH` that Antigravity
-started it with for this command only; children still receive none. It runs
+begins stopping. When Antigravity starts the server with `ANTIGRAVITY_*` variables, the
+host keeps them and `PATH` for this command only; children still receive none. It runs
 `ANTIGRAVITY_AGENTAPI_EXE` when that names a file, else `agentapi` on that `PATH`. Only exit code 0 marks the
 notices delivered. If `agentapi` is not found, takes longer than 30 seconds or exits
 non-zero, the notices go back to pending and `host.log` gets one
@@ -154,15 +171,49 @@ non-zero, the notices go back to pending and `host.log` gets one
 then arrive by `wait`, `status`, `main_notices` or the next push. A failed push is not
 retried on its own.
 
-The push has been run only with stand-in processes. Whether the server that `agy` starts
-receives `agentapi` and its variables has not been observed (see
-[Plugin contract](#plugin-contract)); without them every push fails and the notices
-arrive the other ways.
+### Getting agentapi
+
+The real `agy` CLI starts the server with no `ANTIGRAVITY_*` variable and no `agentapi` on
+`PATH` (Task 672). The host then starts without `agentapi`; it claims no notice and
+writes no failure line until it gets one, in memory, in one of two ways:
+
+1. **The managed Sidecar** (the main path). Antigravity starts the Sidecar that
+   `configuration --write` enabled, with `agentapi` and its variables. The Sidecar checks
+   the project's channel file every second and registers with each new live host that
+   has no usable `agentapi`; it ends when Antigravity, its parent, ends or on `SIGTERM`.
+   It starts no process, opens no socket and never creates a conversation.
+2. **One command in the conversation** (the fallback, for example with `--no-sidecar`).
+   While the host has no usable `agentapi`, the `SessionStart` and `PreInvocation` hooks
+   of the served conversation answer, once per conversation, with
+   `{"injectSteps": [{"systemMessage": ...}]}`: a message asking the model to run, with
+   `run_command` in the standard sandbox,
+   `"$AGENTS_PYTHON" -P -m graftling.antigravity.host register-agentapi --project <project>`.
+   A native subagent, another conversation, or a conversation already asked gets `{}`,
+   and so does every conversation once the host has `agentapi`. You may also run that
+   command yourself from the conversation's shell.
+
+Both hand the variables over through three entries the host keeps beside its channel
+file while it serves (`channel.json.agentapi-lock`, `-in` and `-out`, mode 0600, removed
+when it stops): two FIFOs, which pass data through the kernel only, and an empty lock
+file. No socket is used, because macOS Seatbelt's standard sandbox refuses sockets but
+allows FIFOs in the workspace. No regular file and no log line ever holds a value. The
+host takes the caller's process from the kernel (the owner of a record lock on that
+file) and accepts only a caller started by the Antigravity process that started the
+host, not one started under the host (a child Agent or its tool), and, when the caller
+names its conversation (`ANTIGRAVITY_CONVERSATION_ID`), only the conversation it serves.
+It passes on `ANTIGRAVITY_*` and `PATH` but not the caller's
+`ANTIGRAVITY_CONVERSATION_ID` and `ANTIGRAVITY_SOURCE_METADATA`. As soon as it has them,
+it pushes whatever is pending when the conversation is idle. `register-agentapi` exits
+non-zero, naming the problem but no value, when its shell lacks `agentapi`,
+`ANTIGRAVITY_LS_ADDRESS` or `ANTIGRAVITY_CSRF_TOKEN`, when no host is running, or when the
+host refuses it; `host.log` gets one line per attempt.
+
+All of this has been run only with stand-in processes ([Plugin contract](#plugin-contract)).
 
 ## Stop it
 
 When Antigravity closes the server's input or terminates it with `SIGINT` or `SIGTERM`,
-the host stops pushing notices, then stops every running child within 10 seconds, holds
+the host removes its handshake entries, stops pushing notices, then stops every running child within 10 seconds, holds
 their outcomes for the next startup, and records the stop in `host.log`.
 
 ## Refusals
@@ -216,6 +267,18 @@ CLI on macOS behaved as described below; the 2.0 app and the IDE have not been t
   environment—where graftling expects `ANTIGRAVITY_SOURCE_METADATA` with a `tool`
   field—has not been observed. Children never receive any `ANTIGRAVITY_*`
   variable either way ([Refusals](#refusals)).
+- Taken from Task 674's specification, without Antigravity documentation at hand or a
+  real run (to be checked in a real session): that a Sidecar is declared in
+  `~/.gemini/config/sidecars/<id>/sidecar.json` and enabled with
+  `sidecars.<id>.enabled` in `~/.gemini/config/config.json`; the `sidecar.json` fields
+  `command`, `args`, `cwd` and `restart_policy`; that Antigravity starts the Sidecar
+  and a conversation's `run_command` shell with `ANTIGRAVITY_AGENTAPI_EXE`,
+  `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN`, as descendants of the process
+  that started the MCP server; the `PreInvocation` event with a flat handler list; and
+  the `injectSteps`/`systemMessage` hook output. Task 674's definition records, from an
+  earlier check, that the standard sandbox refuses sockets and allows 0600 FIFOs in the
+  workspace or `/tmp`; whether it allows the record lock on the handshake's lock file
+  has not been checked.
 
 ## Troubleshooting
 
@@ -229,10 +292,16 @@ CLI on macOS behaved as described below; the 2.0 app and the IDE have not been t
   conversation of your own are denied. Exit `agy` and start it again in the project folder.
 - `host-busy`: another host (an Antigravity or Claude Code host) serves the project's
   channel. Close it, or give one of them its own `root` and `channel_file`.
+- Notices only arrive with `wait` or the next result: the host has no `agentapi`. Check
+  `host.log` for `subagents-notice agentapi registered` or a `handshake refused` line,
+  check that the Sidecar is enabled in `~/.gemini/config/config.json`, or run
+  `register-agentapi --project <project>` from the conversation's shell.
 
 ## Windows
 
 Not tried. The generated hook command is quoted for `cmd.exe`, and the server launches
 like the Claude Code host on Windows (via the venv's base interpreter). Because the host
 does not inspect other processes' environments on Windows, only the hook command itself
-refuses a tool call's environment there.
+refuses a tool call's environment there. Windows has no FIFOs: `configuration` writes no
+Sidecar, the hooks ask nothing, and `register-agentapi` fails with
+`unsupported-platform`.

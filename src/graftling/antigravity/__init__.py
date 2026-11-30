@@ -11,7 +11,16 @@ __getattr__ = _lazy_names({
     'tool_target': ('graftling.antigravity.plugin', 'tool_target'),
     'AgentapiEnvironment': ('graftling.antigravity.push', 'AgentapiEnvironment'),
     'NoticePush': ('graftling.antigravity.push', 'NoticePush'),
+    'AgentapiHandshake': ('graftling.antigravity.handshake', 'AgentapiHandshake'),
+    'register_agentapi': ('graftling.antigravity.handshake', 'register_agentapi'),
+    'run_sidecar': ('graftling.antigravity.handshake', 'run_sidecar'),
+    'handshake_paths': ('graftling.antigravity.handshake', 'handshake_paths'),
+    'sidecar_id': ('graftling.antigravity.handshake', 'sidecar_id'),
+    'sidecar_material': ('graftling.antigravity.handshake', 'sidecar_material'),
+    'remove_sidecar': ('graftling.antigravity.handshake', 'remove_sidecar'),
+    'default_gemini_config_dir': ('graftling.antigravity.handshake', 'default_gemini_config_dir'),
 })
 
 __all__ = ['AntigravityCalls', 'verify_hook_caller', 'antigravity_plugin', 'tool_target', 'AgentapiEnvironment',
-           'NoticePush']
+           'NoticePush', 'AgentapiHandshake', 'register_agentapi', 'run_sidecar', 'handshake_paths', 'sidecar_id',
+           'sidecar_material', 'remove_sidecar', 'default_gemini_config_dir']

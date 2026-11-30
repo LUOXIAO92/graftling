@@ -24,7 +24,8 @@ import pytest
 
 from graftling import CODEX_SHELL_EXCLUDE, AgentControl, AgentsError, Caller, bind, child_environment, discover_models
 from graftling.antigravity import AntigravityCalls, tool_target
-from graftling.antigravity.host import StandaloneCalls
+from graftling.antigravity.host import GUIDE, StandaloneCalls, host_command
+from graftling.antigravity.plugin import shell_command
 from graftling.calls import Call, current_call
 from posix_only import require_posix
 
@@ -41,10 +42,11 @@ def environment(**extra: str) -> dict[str, str]:
     return {**kept, 'PYTHONPATH': str(SOURCE), **extra}
 
 
-def configuration(project: Path, *, write: bool = True, env: dict | None = None) -> subprocess.CompletedProcess:
-    """Run the public configuration command."""
+def configuration(project: Path, *, write: bool = True, env: dict | None = None,
+                  options: tuple[str, ...] = ('--no-sidecar',)) -> subprocess.CompletedProcess:
+    """Run the public configuration command; by default without the managed Sidecar (674), so no ~/.gemini."""
     return subprocess.run([sys.executable, '-m', 'graftling.antigravity.host', 'configuration',
-                           '--project', str(project), *(['--write'] if write else [])],
+                           '--project', str(project), *(['--write'] if write else []), *options],
                           capture_output=True, text=True, encoding='utf-8', env=env or environment(), timeout=60)
 
 
@@ -203,6 +205,8 @@ class StandIn:
                     self.replies[document['mcp']['id']] = document['mcp']
                 elif 'hook_result' in document:
                     self.hooks[document['hook_result']] = document
+                elif 'spawned' in document:
+                    self.hooks[document['spawned']] = document
                 elif 'server_closed' in document:
                     self.closed.put(document['server_closed'])
                 self.changed.notify_all()
@@ -239,6 +243,12 @@ class StandIn:
         answer = self._wait(self.hooks, identity)
         assert answer['code'] == 0, answer
         return json.loads(answer['stdout'])
+
+    def spawn(self, argv: list[str], env: dict, stderr: Path) -> int:
+        """Start ``argv`` as the stand-in's own child (a managed Sidecar, 674); return its PID."""
+        identity = uuid.uuid4().hex
+        self.send({'spawn': argv, 'id': identity, 'env': env, 'stderr': str(stderr)})
+        return self._wait(self.hooks, identity)['pid']
 
     def close(self) -> int:
         self.send({'close': True})
@@ -281,6 +291,12 @@ def host_log(project: Path) -> str:
     return path.read_text(encoding='utf-8') if path.exists() else ''
 
 
+def guided(project: Path) -> dict:
+    """What the served conversation's first SessionStart answers while the host has no agentapi (674)."""
+    command = shell_command(host_command('register-agentapi', project))
+    return {'injectSteps': [{'systemMessage': GUIDE.format(command=command)}]}
+
+
 def error_of(result: dict) -> dict:
     assert result['isError'], result
     return result['structuredContent']['error']
@@ -292,7 +308,7 @@ def test_a_hooked_conversation_calls_once_and_cleans_up(standin) -> None:
     project, session = host.project, str(uuid.uuid4())
     listed = host.mcp({'jsonrpc': '2.0', 'id': 'list', 'method': 'tools/list'})
     assert [tool['name'] for tool in listed['result']['tools']] == ['subagents']
-    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == {}
+    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == guided(project)
     request = {'action': 'discover'}
     # Allow, not auto_approve: the user's own approval rules still decide.
     assert host.hook('PreToolUse', tool_event(session, request, workspace=str(project))) == {'decision': 'allow'}
@@ -313,7 +329,7 @@ def test_overlapping_calls_each_end_their_own_and_stop_drops_the_rest(standin) -
     project, session = host.project, str(uuid.uuid4())
     first, second, third = ({'action': 'discover', 'query': word} for word in ('create', 'wait', 'status'))
     # The host serves only a conversation whose SessionStart reached it (659).
-    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == {}
+    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == guided(project)
     for request in (first, second, third):
         assert host.hook('PreToolUse', tool_event(session, request, workspace=str(project))) == {'decision': 'allow'}
     later, earlier = host.start_call(second), host.start_call(first)
@@ -339,7 +355,7 @@ def test_an_antigravity_subagent_is_denied_before_its_call(standin) -> None:
     """A conversation whose root (or parent) is another conversation gets deny and no association."""
     host = standin()
     project, session, request = host.project, str(uuid.uuid4()), {'action': 'discover'}
-    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == {}
+    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == guided(project)
     for extra in ({'rootConversationId': str(uuid.uuid4())}, {'parentConversationId': str(uuid.uuid4())}):
         decision = host.hook('PreToolUse', tool_event(session, request, workspace=str(project), **extra))
         assert decision['decision'] == 'deny' and 'subagent' in decision['reason']
@@ -352,7 +368,7 @@ def test_a_hook_outside_the_hosts_antigravity_process_is_denied(standin) -> None
     """The same hook command run by another process (here the test itself) cannot associate a call."""
     host = standin()
     project, session, request = host.project, str(uuid.uuid4()), {'action': 'discover'}
-    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == {}
+    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == guided(project)
     command = read_json(plugin_dir(project) / 'hooks.json')['graftling']['PreToolUse'][0]['hooks'][0]['command']
     done = subprocess.run(command, shell=True, cwd=plugin_dir(project), capture_output=True, text=True,
                           encoding='utf-8', env=environment(),
@@ -381,7 +397,7 @@ def test_the_host_refuses_a_tool_call_process_that_skips_the_hooks_own_check(sta
                   'graftling reads none on Windows, where only the hook refuses itself')
     host = standin()
     project, session, request = host.project, str(uuid.uuid4()), {'action': 'discover'}
-    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == {}
+    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]}) == guided(project)
     channel = read_json(project / '.agents-control' / 'live' / 'channel.json')
     forged = {'operation': 'prepare', 'tool': 'subagents', 'session': session, 'cwd': str(project),
               'agent': None, 'request': request}
@@ -412,7 +428,7 @@ def test_a_second_host_for_the_project_is_busy(standin) -> None:
     second = standin()
     assert error_of(second.call({'action': 'discover'}))['code'] == 'host-busy'
     session = str(uuid.uuid4())
-    assert first.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(first.project)]}) == {}
+    assert first.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(first.project)]}) == guided(first.project)
     assert first.hook('PreToolUse', tool_event(session, {'action': 'discover'}, workspace=str(first.project))) \
         == {'decision': 'allow'}
 
