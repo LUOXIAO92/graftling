@@ -68,6 +68,16 @@ The version number is unchanged until the release (672).
   {"systemMessage": <text>}}]}`, both as Antigravity documents them. The Sidecar and
   the guidance have not run end to end in a real `agy` session (PUBLIC_API 1.8).
 
+### Fixed
+
+- The notice push works when `ANTIGRAVITY_AGENTAPI_EXE` names the `agy` CLI itself, as
+  real `agy` sets it (677). `AgentapiEnvironment.send_message` ran `agy send-message ...`,
+  which `agy` refused with exit code 2; for an executable named `agy` it now runs `agy
+  agentapi send-message ...`. Any other executable still gets `send-message ...`, and
+  every safety check is unchanged. The one-time handshake guidance now puts the
+  registration command on its own lines; a model had copied the `--` that followed it
+  into the command, which the registration script refused.
+
 ## 0.12.0 (incompatible)
 
 Google Antigravity as an independent host (657), with the fixes from its real

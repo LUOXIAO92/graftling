@@ -6,7 +6,9 @@ Antigravity gives the processes it starts a command, ``agentapi``, and the
 from its own environment, so no child Agent, child MCP server or tool shell gets
 one. :class:`NoticePush` then runs exactly ``agentapi send-message
 [--title=<title>] <served conversation> <content>`` and nothing else: no other
-recipient and never a command that creates a conversation.
+recipient and never a command that creates a conversation. When
+``ANTIGRAVITY_AGENTAPI_EXE`` names the ``agy`` CLI itself, that is ``agy
+agentapi send-message ...``.
 
 Real ``agy`` starts a plugin's MCP server with no ``ANTIGRAVITY_*`` variable
 (Task 672), so the push may start without an environment and get one later
@@ -165,7 +167,9 @@ class AgentapiEnvironment:
     ) -> str | None:
         """Run ``agentapi send-message [--title=<title>] <recipient> <content>`` once.
 
-        The process gets this host's current environment plus the kept
+        When the executable found is the ``agy`` CLI itself (name ``agy``, any
+        suffix or letter case), it runs ``agy agentapi send-message ...``. The
+        process gets this host's current environment plus the kept
         variables, and no standard stream of the host (stdout is the MCP
         channel).
 
@@ -181,7 +185,11 @@ class AgentapiEnvironment:
             problem = self.unsafe()
             return (f'agentapi was refused ({problem})' if problem else
                     'agentapi was not found (no usable ANTIGRAVITY_AGENTAPI_EXE file and none on PATH)')
-        command = [executable, 'send-message', *([f'--title={title}'] if title else []), recipient, content]
+        # The agy CLI may name its own program in ANTIGRAVITY_AGENTAPI_EXE; that program takes
+        # send-message only after its agentapi subcommand.
+        subcommand = ['agentapi'] if Path(executable).stem.lower() == 'agy' else []
+        command    = [executable, *subcommand, 'send-message', *([f'--title={title}'] if title else []),
+                      recipient, content]
         try:
             done = subprocess.run(command, env={**os.environ, **self._variables}, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)

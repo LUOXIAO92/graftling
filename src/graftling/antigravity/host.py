@@ -78,8 +78,8 @@ HOST_MODULE = 'graftling.antigravity.host'
 GUIDE = ("The subagents host of this workspace cannot push child Agent notices into this conversation yet: "
          "Antigravity started it without agentapi. Run this command once now with run_command, in the standard "
          "sandbox (it needs no network and no approval; it hands the agentapi variables of that shell to the host "
-         "in memory only and writes none of them to a file): {command} -- It prints whether the host took them. "
-         "Then go on with the user's request; this conversation is not asked again.")
+         "in memory only and writes none of them to a file):\n\n{command}\n\nIt prints whether the host took "
+         "them. Then go on with the user's request; this conversation is not asked again.")
 
 NO_HOOK = ("No Antigravity hook of graftling's plugin has reached this host, so this call has no verified "
            "conversation and is not executed. Antigravity runs a workspace plugin's hooks only in a trusted "

@@ -165,7 +165,9 @@ The push goes only to the conversation the host serves; nothing is sent before o
 bound, to a native subagent or another conversation, and no new push starts once the host
 begins stopping. When Antigravity starts the server with `ANTIGRAVITY_*` variables, the
 host keeps them and `PATH` for this command only; children still receive none. It runs
-`ANTIGRAVITY_AGENTAPI_EXE` when that names a file, else `agentapi` on that `PATH`. Only exit code 0 marks the
+`ANTIGRAVITY_AGENTAPI_EXE` when that names a file, else `agentapi` on that `PATH`; when
+that file is the `agy` CLI itself (named `agy`, as real `agy` sets it), the command is
+`agy agentapi send-message`. Only exit code 0 marks the
 notices delivered. If `agentapi` is not found, takes longer than 30 seconds or exits
 non-zero, the notices go back to pending and `host.log` gets one
 `subagents-notice push failed` line naming the reason (never a variable's value); they

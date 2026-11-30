@@ -1340,8 +1340,10 @@ and `PATH` of `environment`; its `repr` names them without values.
 send-message [--title=<title>] <recipient> <content>` with the host's current
 environment plus the kept variables and no standard stream of the host, and returns
 `None` on exit code 0, else a short reason without values. The executable is
-`ANTIGRAVITY_AGENTAPI_EXE` when that names a file, else `agentapi` on the kept `PATH`;
-on Windows a `.bat` or `.cmd` file counts as not found, since `cmd.exe` would parse the
+`ANTIGRAVITY_AGENTAPI_EXE` when that names a file, else `agentapi` on the kept `PATH`.
+An executable named `agy` (any suffix or letter case) is the `agy` CLI itself and runs as
+`agy agentapi send-message ...`; any other name gets `send-message ...` directly. On
+Windows a `.bat` or `.cmd` file counts as not found, since `cmd.exe` would parse the
 notice text. An argument the system cannot pass (a NUL character) is a failure too.
 `NoticePush(calls, agentapi, claim, settle, requeue, *, title=None, timeout=30.0)`
 registers itself as `calls.push` and runs one attempt per `poke()` on its own thread:
