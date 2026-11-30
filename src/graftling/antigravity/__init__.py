@@ -9,6 +9,9 @@ __getattr__ = _lazy_names({
     'verify_hook_caller': ('graftling.antigravity.host', 'verify_hook_caller'),
     'antigravity_plugin': ('graftling.antigravity.plugin', 'antigravity_plugin'),
     'tool_target': ('graftling.antigravity.plugin', 'tool_target'),
+    'AgentapiEnvironment': ('graftling.antigravity.push', 'AgentapiEnvironment'),
+    'NoticePush': ('graftling.antigravity.push', 'NoticePush'),
 })
 
-__all__ = ['AntigravityCalls', 'verify_hook_caller', 'antigravity_plugin', 'tool_target']
+__all__ = ['AntigravityCalls', 'verify_hook_caller', 'antigravity_plugin', 'tool_target', 'AgentapiEnvironment',
+           'NoticePush']

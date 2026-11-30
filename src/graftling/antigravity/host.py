@@ -42,6 +42,7 @@ from graftling.shutdown import exit_if_owned_unconfirmed, stop_owned
 from graftling.stdio import use_utf8_stdio
 from graftling.tool import TOOL_NAME
 from .plugin import antigravity_plugin, without_summary
+from .push import AgentapiEnvironment, NoticePush
 
 # The plugin's name and its mcp_config.json server key: Antigravity names the
 # server graftling_graftling and the tool mcp_graftling_graftling_subagents.
@@ -170,6 +171,10 @@ class AntigravityCalls(NativeCalls):
       in every hook of a native subagent;
     - ``{"operation": "end", "tool", "session", "request"}`` at ``PostToolUse``.
 
+    The served conversation's turn counts as running (:attr:`turn_open`) from
+    its ``start`` or ``prepare`` to its ``stop``; its ``stop`` pokes
+    :attr:`push`, when one is set (:class:`graftling.antigravity.NoticePush`).
+
     Otherwise as :class:`graftling.claude.NativeCalls`: each MCP request consumes
     one matching association; associations of one conversation at a time;
     overlapping calls each end only their own; ``tools`` are served beside
@@ -186,6 +191,26 @@ class AntigravityCalls(NativeCalls):
 
     # The one conversation this host serves (see NOT_TOP_LEVEL); set by the first prompted start or prepare.
     served: str | None = None
+    # Whether the served conversation's turn runs: set by its start and prepare (and a pushed message),
+    # cleared by its Stop, which agy runs after every turn. turn_changes counts the hooks that set either.
+    turn_open: bool = False
+    turn_changes: int = 0
+    # The notice push this host runs, if any (NoticePush registers itself).
+    push = None
+
+    def idle(self) -> bool:
+        """Whether the served conversation is bound, its turn ended and none of its calls is prepared or running.
+
+        Hold the lock.
+        """
+        return (self.served is not None and not self.turn_open
+                and not any(native['session'] == self.served for native in self.prepared + self.queued + self.running))
+
+    def _turn(self, session: object, running: bool) -> None:
+        """Record that the served conversation's turn runs or ended; other conversations change nothing. Hold the lock."""
+        if session == self.served and self.served is not None:
+            self.turn_open = running
+            self.turn_changes += 1
 
     def context(self, document: dict) -> dict:
         """Serve one authenticated hook operation; this is not a model tool."""
@@ -199,12 +224,15 @@ class AntigravityCalls(NativeCalls):
                 bound = operation == 'start' and self.served is None and document.get('prompted', True)
                 if bound:
                     self.served = document['session']
+                self._turn(document['session'], operation == 'start')
                 dropped = [native for native in self.prepared + self.queued if native['session'] == document['session']]
                 self.prepared = [native for native in self.prepared if native['session'] != document['session']]
                 self.queued = [native for native in self.queued if native['session'] != document['session']]
             print(time.strftime('%Y-%m-%dT%H:%M:%S%z'), f'subagents-call conversation-{operation}',
                   f'dropped={len(dropped)}' + (' serving=this-conversation' if bound else ''),
                   file=sys.stderr, flush=True)
+            if operation == 'stop' and self.push is not None:
+                self.push.poke()
             return {operation: True}
         if operation == 'prepare' and isinstance(document, dict) and document.get('agent') is not None:
             with self.lock:
@@ -224,6 +252,7 @@ class AntigravityCalls(NativeCalls):
                 if bound:
                     self.served = document['session']
                 served = self.served
+                self._turn(document.get('session'), True)
             if bound:
                 print(time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'subagents-call conversation-prepare serving=this-conversation',
                       file=sys.stderr, flush=True)
@@ -257,12 +286,42 @@ class AntigravityCalls(NativeCalls):
 
 
 class StandaloneCalls(AntigravityCalls, IndependentCalls):
-    """The independent host's backend: the Claude host's notice holding under Antigravity's associations."""
+    """The independent host's backend: the Claude host's notice holding under Antigravity's associations.
 
-    def __init__(self, root: Path, cwd: Path, settings: dict, runtimes: dict | None = None) -> None:
+    With ``agentapi`` it also pushes the served conversation's notices into it
+    while it is idle (:class:`NoticePush`): a notice queued for it pokes the
+    push, and so does its ``Stop``.
+    """
+
+    def __init__(self, root: Path, cwd: Path, settings: dict, runtimes: dict | None = None,
+                 agentapi: AgentapiEnvironment | None = None) -> None:
         """Own one independent backend; ``settings`` are the Claude children's, ``runtimes`` the others'."""
         IndependentCalls.__init__(self, root, cwd, settings, runtimes)
         self.plugin = PLUGIN
+        if agentapi is not None:
+            NoticePush(self, agentapi, self.claim, self.settle_pushed, self.requeue_pushed)
+
+    def receive(self, event: dict) -> bool | str:
+        """Queue the notice as :meth:`IndependentCalls.receive` does, then poke the push."""
+        held = IndependentCalls.receive(self, event)
+        if self.push is not None and event['parent'] is None:
+            self.push.poke()
+        return held
+
+    # As IndependentCalls.receive: queuing sends nothing itself, so a wait meanwhile takes the end.
+    receive.defers_push = True
+
+    def settle_pushed(self, session: str, notices: list[dict]) -> None:
+        """Record pushed notices delivered."""
+        for notice in notices:
+            self.control.settle_notice(self.documents[notice['id']], 'delivered')
+
+    def requeue_pushed(self, session: str, notices: list[dict]) -> None:
+        """Queue notices whose push failed again, ahead of newer ones and each once."""
+        with self.lock:
+            waiting = self.queue.get(session, [])
+            ids = {notice['id'] for notice in waiting}
+            self.queue[session] = [notice for notice in notices if notice['id'] not in ids] + waiting
 
     def attach(self, session: str) -> None:
         """Bind a conversation once as an Antigravity root caller and queue what was held for it. Hold the lock."""
@@ -353,6 +412,8 @@ def ended_by_antigravity():
 def serve(config_file: Path) -> None:
     """Serve the plugin's MCP server until Antigravity closes its input or signals it."""
     log = config_file.absolute().parent / 'host.log'
+    # Kept for the notice push only, before the variables leave this process's environment.
+    agentapi = AgentapiEnvironment(os.environ)
     try:
         parent = host_parent()
         configuration = read_configuration(config_file)
@@ -370,7 +431,8 @@ def serve(config_file: Path) -> None:
             raise ValueError(f'Antigravity started this host in {Path.cwd().resolve()}, but it is configured for '
                              f'{cwd.resolve()}. Run configuration --write for the workspace you open.')
         require_free_channel(channel_file)
-        calls = StandaloneCalls(root, cwd, configuration.get('settings', {}), configuration.get('runtimes'))
+        calls = StandaloneCalls(root, cwd, configuration.get('settings', {}), configuration.get('runtimes'),
+                                agentapi)
         calls.control.require_connections()
     except Exception as error:
         serve_refusal(error, directory.parent / 'host.log')
@@ -420,6 +482,8 @@ def serve(config_file: Path) -> None:
                 finally:
                     channel_file.unlink(missing_ok=True)
     finally:
+        # Stopping: no agentapi is started from here on, not for the ends of the children stopped below.
+        calls.push.close()
         if refused is None:
             unconfirmed = stop_owned(calls.control)
             without_owner = calls.control.runtimes_without_owner()

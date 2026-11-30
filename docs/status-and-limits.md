@@ -36,9 +36,12 @@ child, and the denied native subagent. Automated tests with stand-in processes c
 generated plugin files, call association via hooks, the refusals (no hook yet, hook
 run outside Antigravity or from a model tool call, Antigravity subagents, managed children
 starting a host, and a second host), `main_notices` and returning notices when a call is
-cancelled, plus enforcement that `antigravity` is never a child and `ANTIGRAVITY_*` never
-reaches one. The 2.0 desktop app and the IDE share the CLI's plugin contract and have not
-been tried ([Antigravity](install/antigravity.md)).
+cancelled, the push of notices into the idle conversation with a stand-in `agentapi`
+(merging, `wait` first, no push to another conversation or while stopping, and every
+failure falling back to `main_notices`), plus enforcement that `antigravity` is never a
+child and `ANTIGRAVITY_*` never reaches one. The push has not run in a real `agy` session.
+The 2.0 desktop app and the IDE share the CLI's plugin contract and have not been tried
+([Antigravity](install/antigravity.md)).
 
 A Pi child has not yet run under a real host parent. Real Pi children have run only with a
 test parent through the Python interface, and `ask_parent` from a real Pi child has not
@@ -66,6 +69,11 @@ changed in 0.2.2 and 0.2.4, after the real shutdown runs.
   Linux, excluding Apple platform binaries); elsewhere only the hook command itself refuses
   it, which cannot detect a tool call that removes the marker from its own environment
   first ([How a call is verified](install/antigravity.md#how-a-call-is-verified)).
+- An Antigravity host pushes notices into its idle conversation with `agentapi
+  send-message` only when the server Antigravity starts can find `agentapi`; that has not
+  been observed in a real session. Otherwise each push fails, is logged in `host.log`, and
+  the notices arrive with `wait`, `status` or the next `subagents` result
+  ([Notices](install/antigravity.md#notices)).
 - `workspace` on `create` narrows a child to a directory inside the caller's own, not a
   standalone sandbox; confinement depends on each Runtime's own sandbox following the
   working directory ([`PUBLIC_API.md`](../PUBLIC_API.md) section 2).

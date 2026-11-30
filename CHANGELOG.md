@@ -13,6 +13,26 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## Unreleased
+
+The version number is unchanged until the release (672).
+
+### Added
+
+- The Antigravity host pushes notices into its idle served conversation (670). While the
+  conversation it serves has ended its turn (`Stop`) and has no call prepared or running,
+  the host runs `agentapi send-message <served conversationId> <content>` once with every
+  pending notice's `text`, so notices that arrive during a turn go together after its
+  `Stop`. Exit code 0 settles them `delivered`; a missing `agentapi`, a timeout or another
+  exit code puts them back for `wait`, `status`, `main_notices` or the next push, with one
+  line in `host.log` that holds no variable value. No other conversation is sent anything,
+  and no command that creates a conversation is run. `serve` keeps the `ANTIGRAVITY_*`
+  variables and `PATH` it started with for this command only; children still receive no
+  `ANTIGRAVITY_*` variable. New in `graftling.antigravity`: `AgentapiEnvironment` and
+  `NoticePush`, for a host built on `AntigravityCalls` (GraphTraj's) to push from its own
+  queue; `AntigravityCalls` gained `turn_open`, `turn_changes`, `idle()` and `push`.
+  Shown with stand-in processes only (PUBLIC_API 1.8).
+
 ## 0.12.0 (incompatible)
 
 Google Antigravity as an independent host (657), with the fixes from its real

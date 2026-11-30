@@ -12,9 +12,10 @@ documentation, this guide describes `agy`'s observed behavior
 plugin files and have not been tried on any machine.
 
 **Antigravity is host-only.** graftling never launches Antigravity—not as a child, not
-headless, and not via `agy -p`, ACP, `agentapi`, or its SDK. Any child Runtime named
-`antigravity` is refused before anything is created or started, and nothing enables it
-([Refusals](#refusals)).
+headless, and not via `agy -p`, ACP, `agentapi new-conversation`, or its SDK. The only
+Antigravity command it runs is `agentapi send-message` into the conversation it already
+serves ([Notices](#notices)). Any child Runtime named `antigravity` is refused before
+anything is created or started, and nothing enables it ([Refusals](#refusals)).
 
 ## Prerequisites
 
@@ -128,19 +129,40 @@ on another server untouched. Only the eager form has been seen in a real session
 
 ## Notices
 
-Child completions and approval requests reach you using graftling's standard delivery
-rules (`PUBLIC_API.md` section 4): `wait` returns them, `status` shows them, and anything
-unconsumed is attached once as `main_notices` to the next `subagents` result the host
-executes—even a failed one (observed on a refused `create` in a real `agy` session),
-though calls refused before execution carry none. If that call is cancelled or the client
-disconnects, the notices return to pending. No sidecar runs and nothing sends messages
-into an idle conversation: Antigravity never starts a model turn on graftling's behalf.
+Child completions and approval requests reach the served conversation once, by whichever
+comes first:
+
+- `wait` returns them and `status` shows them.
+- The next `subagents` result the host executes carries anything still pending as
+  `main_notices`, whether the call succeeded or returned an error (observed on a refused
+  `create` in a real `agy` session); calls refused before execution carry none. If that
+  call is cancelled or the client disconnects, the notices return to pending.
+- When the conversation is idle—its turn has ended (`Stop`) and none of its calls is
+  prepared or running—the host pushes the pending notices into it with
+  `agentapi send-message <conversationId> <notices>`, which starts a model turn. Notices
+  that arrive during a turn go together in one message after that turn's `Stop`.
+
+The push goes only to the conversation the host serves; nothing is sent before one is
+bound, to a native subagent or another conversation, or after the host starts stopping.
+The host keeps the `ANTIGRAVITY_*` variables and `PATH` that Antigravity started it with
+for this command only; children still receive none. It runs `ANTIGRAVITY_AGENTAPI_EXE`
+when that names a file, else `agentapi` on that `PATH`. Only exit code 0 marks the
+notices delivered. If `agentapi` is not found, takes longer than 30 seconds or exits
+non-zero, the notices go back to pending and `host.log` gets one
+`subagents-notice push failed` line naming the reason (never a variable's value); they
+then arrive by `wait`, `status`, `main_notices` or the next push. A failed push is not
+retried on its own.
+
+The push has been run only with stand-in processes. Whether the server that `agy` starts
+receives `agentapi` and its variables has not been observed (see
+[Plugin contract](#plugin-contract)); without them every push fails and the notices
+arrive the other ways.
 
 ## Stop it
 
 When Antigravity closes the server's input or terminates it with `SIGINT` or `SIGTERM`,
-the host stops every running child within 10 seconds, holds their outcomes for the next
-startup, and records the stop in `host.log`.
+the host stops pushing notices, then stops every running child within 10 seconds, holds
+their outcomes for the next startup, and records the stop in `host.log`.
 
 ## Refusals
 
@@ -187,8 +209,9 @@ CLI on macOS behaved as described below; the 2.0 app and the IDE have not been t
   last two documented behaviors has been observed.
 - In the hook environment, the only `ANTIGRAVITY_*` variable seen was
   `ANTIGRAVITY_CONVERSATION_ID`; `ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`,
-  `ANTIGRAVITY_AGENTAPI_EXE`, and `ANTIGRAVITY_SOURCE_METADATA` did not appear there. A
-  model tool call's environment—where graftling expects `ANTIGRAVITY_SOURCE_METADATA` with
+  `ANTIGRAVITY_AGENTAPI_EXE`, and `ANTIGRAVITY_SOURCE_METADATA` did not appear there. The
+  MCP server's own environment, from which the host takes `agentapi` and its variables for
+  the [notice push](#notices), has not been observed. A model tool call's environment—where graftling expects `ANTIGRAVITY_SOURCE_METADATA` with
   a `tool` field—has not been observed. Children never receive any `ANTIGRAVITY_*`
   variable either way ([Refusals](#refusals)).
 

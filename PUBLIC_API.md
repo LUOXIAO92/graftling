@@ -426,7 +426,8 @@ suggests; its record and Session are kept. `send`, `resume`, `interrupt`,
 `interrupt` on a retired Agent with an unconfirmed end: as for any standby
 Agent, it confirms that end (`confirm_ended`, 1.3).
 
-The Claude Code host may add `main_notices` to the outer document (see 4).
+The Claude Code and Antigravity hosts may add `main_notices` to the outer document (see 4
+and 1.8).
 
 **Errors.** A rejected request returns `{"action": ..., "error": {"code",
 "message"}}` and is marked failed. The `code` is stable; the message is for
@@ -610,7 +611,7 @@ with its own `__all__`:
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
-| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8) |
+| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (670, unreleased; 1.8) |
 | `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `import_native`, `import_sqlite`, `verify_sqlite` |
 
 Session reading (since 466), the parts of `session_read` (1.2) for a host or a
@@ -1212,9 +1213,10 @@ member run marker, or an `ANTIGRAVITY_SOURCE_METADATA` whose JSON object has a
 non-empty `tool` (`authority-denied`); it has no live parent (`authority-denied`); the
 configuration is invalid; its working directory is not `cwd`; another live host owns
 `channel_file` (`host-busy`); or a `runtimes` entry or a connection is refused (each
-with its own code). It records its parent, then removes every `ANTIGRAVITY_*` variable
-from its own environment, so nothing it starts inherits one. No front-end executable
-is checked.
+with its own code). It records its parent and keeps every `ANTIGRAVITY_*` variable and
+`PATH` in an `AgentapiEnvironment` for its notice push only (670, unreleased; below), then
+removes every `ANTIGRAVITY_*` variable from its own environment, so nothing it starts
+inherits one. No front-end executable is checked.
 
 **The hook command.** `python -m graftling.antigravity.hook --config <host
 configuration> [--plugin <name>] [--server <key>] [--tool <name>]... <event>`
@@ -1242,7 +1244,13 @@ real agy marks with no field and whose hooks carry an empty `lastUserInput`, and
 unprompted `prepare` while none is bound. A `prepare` whose event has a
 `rootConversationId` other than its `conversationId`, or a non-empty
 `parentConversationId`, is refused as well. Each message says the host serves only the
-top-level conversation, and that the remedy is to start agy again. Before any hook has reached the host, `call` fails with
+top-level conversation, and that the remedy is to start agy again. The served
+conversation's turn counts as running, as `AntigravityCalls.turn_open`, from its `start`
+or `prepare` to its `stop` (agy runs `Stop` after every turn); `turn_changes` counts the
+hooks that set it, and other conversations' hooks change neither. `idle()`, called with
+`lock` held, is true when a conversation is served, its turn is not running and none of its
+calls is prepared or running. Its `stop` pokes `AntigravityCalls.push`, the
+`NoticePush` registered on it, if any (670, unreleased). Before any hook has reached the host, `call` fails with
 `authority-denied` naming workspace trust (`trustedWorkspaces`) and the plugin's
 enablement, written once to stderr (`host.log`). The cwd used is the event's `cwd` when
 present, else the first of its `workspacePaths` inside the project.
@@ -1257,17 +1265,51 @@ child's variable or a tool call's `ANTIGRAVITY_SOURCE_METADATA` as above; otherw
 on Windows) is not judged; the hook command refuses its own such environment on every
 platform. The server also refuses once its parent has changed.
 
-**Notices** are the Claude Code host's next-result delivery (section 4): the host runs
-`AgentControl(..., request_notices=True, hold_notices=True)`; `wait` and `status`
-consume what they show; anything else comes once at the top level of the next
-`subagents` result the host executes, a failed one included, as `main_notices` (as
-the Claude Code host's: the real agy session of 659 received one on a refused
-`create`). A call refused before it runs (no association, `authority-denied`) carries
-none. The notices go back to pending through `on_discard` when that call is cancelled
-or its client is gone. No sidecar is declared
-and nothing calls `agentapi`. **Shutdown** is the Claude Code host's: on input end,
-SIGINT or SIGTERM, `stop_owned` and `exit_if_owned_unconfirmed` within 10 seconds, the
-ends kept `held`, and the lines in `host.log`.
+**Notices.** The host runs `AgentControl(..., request_notices=True, hold_notices=True)`
+and queues the served conversation's notices: the ends (`completed`, `failed`,
+`interrupted`, `timed_out`) and native requests of the children it created, each
+`{"id", "event", "text"}` as the Claude Code host's (section 4), `text` being
+`notice_text()`. `wait` and `status` consume what they show. A pending notice then
+reaches the conversation once, by whichever comes first:
+
+- `main_notices` at the top level of the next `subagents` result the host executes,
+  whether that result succeeded or is a business error (the real agy session of 659
+  received one on a refused `create`). A call refused before it runs (no association,
+  `authority-denied`) carries none. The notices go back to pending through `on_discard`
+  when that call is cancelled or its client is gone.
+- The push (670, unreleased): while the served conversation is `idle()`, the host runs
+  `agentapi send-message <served conversationId> <content>` once, `content` being the
+  `text` of every pending notice joined by blank lines. A notice queued for that
+  conversation and its `Stop` each trigger an attempt, so notices that arrive during a
+  turn (and that no result or `wait` took) go together in one message after its `Stop`.
+  Exit code 0 settles them `delivered`, and the turn the message starts counts as
+  running until its `Stop`. When `agentapi` is not found, does not finish within 30
+  seconds or exits non-zero, the notices go back to pending, in their order, and
+  `host.log` gets one `subagents-notice push failed: <reason>` line that holds no
+  variable value and no output of the command; they then come by `wait`, `status`,
+  `main_notices` or the next push. A failed push is not retried by itself. No other
+  conversation is ever sent anything, nothing is sent before a conversation is served,
+  and no command that creates a conversation is run.
+
+`AgentapiEnvironment(environment)` keeps the `ANTIGRAVITY_*` variables (any letter case)
+and `PATH` of `environment`; its `repr` names them without values.
+`send_message(recipient, content, *, title=None, timeout=30.0)` runs `agentapi
+send-message [--title=<title>] <recipient> <content>` with the host's current
+environment plus the kept variables and no standard stream of the host, and returns
+`None` on exit code 0, else a short reason without values. The executable is
+`ANTIGRAVITY_AGENTAPI_EXE` when that names a file, else `agentapi` on the kept `PATH`.
+`NoticePush(calls, agentapi, claim, settle, requeue, *, title=None, timeout=30.0)`
+registers itself as `calls.push` and runs one attempt per `poke()` on its own thread:
+while `calls.idle()`, under `calls.lock`, `claim(session)` takes the served
+conversation's pending notices (dicts with `id` and `text`); after the command,
+`settle(session, notices)` or `requeue(session, notices)` gets them, without the lock.
+`close()` stops it: from then on no `agentapi` is started. A host built on
+`AntigravityCalls` (GraphTraj's) supplies its own queue's three operations and pokes
+the push when it queues a notice for the served conversation.
+
+**Shutdown** is the Claude Code host's: on input end, SIGINT or SIGTERM, the push is
+closed first, then `stop_owned` and `exit_if_owned_unconfirmed` within 10 seconds,
+the ends kept `held`, and the lines in `host.log`.
 
 ## 2. Creating a child: Runtime, preset, model, reasoning effort
 
