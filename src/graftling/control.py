@@ -291,6 +291,16 @@ def _discover_models(connection: Mapping[str, Any]) -> dict:
     return discover_models(connection)
 
 
+def _for_discovery(connection: Mapping[str, Any], driver: object) -> Mapping[str, Any]:
+    """``connection`` plus what the driver's own launch uses, so models come from the Runtime the child runs.
+
+    Only a driver with ``discovery_settings()`` adds anything (the antigravity
+    driver: the host's configured ``agy``).
+    """
+    extra = getattr(driver, "discovery_settings", None)
+    return {**connection, **extra()} if extra is not None else connection
+
+
 def _with_provider(
     connections: Mapping[str, Mapping[str, Any]],
     runtime: str,
@@ -1103,7 +1113,7 @@ class AgentControl:
         listed   = []
         for entry in settings:
             try:
-                found = _discover_models(entry)
+                found = _discover_models(_for_discovery(entry, self.drivers[runtime]))
             except ValueError as error:
                 # A connection discovery refuses (608: a DSH provider it cannot route) is
                 # reported as create reports it from the driver's require_available.
@@ -1160,7 +1170,7 @@ class AgentControl:
         """Return the one candidate whose ``id`` is ``model``, or raise ``invalid-model``."""
         settings = settings or {"runtime": runtime}
         where    = f"connection {settings['name']!r}" if "name" in settings else f"the native {runtime} login"
-        found    = _discover_models(settings)
+        found    = _discover_models(_for_discovery(settings, self.drivers.get(runtime)))
         if found.get("status") != "available":
             raise AgentsError("invalid-model",
                               f"Model {model!r} cannot be verified for {where}: {found.get('message')} "

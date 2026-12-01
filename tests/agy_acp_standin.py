@@ -2,13 +2,13 @@
 
 Run as ``python agy_acp_standin.py --state <directory> [agy arguments]``; tests put a
 wrapper named ``agy`` on PATH. It speaks the Agent Client Protocol (newline JSON-RPC 2.0)
-in the shapes the real ``agy acp`` 1.5.20 answered in the 678 probes (macOS, 2026-12-01):
+in the shapes the real ``agy acp`` 1.5.20 answered to the probes in ``tests/agy_acp_probe`` (macOS):
 initialize without ``mcpCapabilities``; models with the effort in the id plus
 ``configOptions`` (model family, ``thought_level``, mode); ``config_option_update`` after
 a switch; tool calls with ``name``/``args``/``rawInput`` that ask
 ``session/request_permission`` (string ids, options ``allow``/``deny``) for shell commands
-and MCP tools alike; with ``--sandbox`` a shell command first runs sandboxed and is then
-asked again with ``BypassSandbox``; ``session/cancel`` ends the prompt at once with
+and MCP tools alike; with ``--sandbox`` a shell command is asked for and run in agy's
+sandbox (which refuses it here), then asked for again with ``BypassSandbox``; ``session/cancel`` ends the prompt at once with
 ``cancelled``, even with a permission pending; the prompt result's usage keeps input,
 cached reads and output disjoint (their sum is ``totalTokens``; thoughts are inside
 output); ``session/load`` replays user, tool and agent records. What each prompt does is
@@ -154,7 +154,14 @@ class Mcp:
             self.proc.kill()
 
 
-def tool_turn(session: dict, kind: str, name: str, title: str, raw: dict, act) -> tuple[bool, str]:
+def tool_turn(
+    session: dict,
+    kind: str,
+    name: str,
+    title: str,
+    raw: dict,
+    act,
+) -> tuple[bool, str]:
     """One tool call as agy reports it: in_progress, pending, a permission request, then its end."""
     call_id = 'call_' + str(uuid.uuid4().int)[:19]
     base = {'toolCallId': call_id, 'name': name, 'args': raw, 'kind': kind, 'title': title, 'rawInput': raw}
@@ -211,17 +218,14 @@ def run_prompt(session: dict, text: str) -> dict:
             run = subprocess.run(command, shell=True, cwd=session['cwd'], capture_output=True, text=True)
             return run.stdout + run.stderr
         raw = {'CommandLine': command, 'WaitMsBeforeAsync': 5000, 'toolSummary': 'Run a command'}
+        done, output = True, ''
         if sandbox:
-            # agy first runs it in its sandbox, which refuses, then asks to run it outside.
-            call_id = 'call_' + str(uuid.uuid4().int)[:19]
-            base = {'toolCallId': call_id, 'name': 'run_command', 'args': raw, 'kind': 'execute', 'title': command,
-                    'rawInput': raw}
-            update(session, {'sessionUpdate': 'tool_call', **base, 'status': 'in_progress'})
-            update(session, {'sessionUpdate': 'tool_call_update', **base, 'status': 'completed', 'rawOutput':
-                             'Operation not permitted (sandbox)', 'content': [{'type': 'content', 'content': {
-                                 'type': 'text', 'text': 'Operation not permitted (sandbox)'}}]})
+            # agy asks for the sandboxed run too; its sandbox refuses it, so agy asks to run it outside.
+            done, output = tool_turn(session, 'execute', 'run_command', command, raw,
+                                     lambda: 'Operation not permitted (sandbox)')
             raw = {'BypassSandbox': True, **raw}
-        done, output = tool_turn(session, 'execute', 'run_command', command, raw, act)
+        if done:
+            done, output = tool_turn(session, 'execute', 'run_command', command, raw, act)
         reply = 'done' if done else output
     elif 'Count from' in text:
         for number in range(1, 301):
@@ -233,7 +237,7 @@ def run_prompt(session: dict, text: str) -> dict:
     elif 'probe_echo tool returned' in text:
         for body in reversed(session['history']):
             for item in body.get('content') or [] if isinstance(body.get('content'), list) else []:
-                if 'probe678:' in json.dumps(item):
+                if 'probe:' in json.dumps(item):
                     reply = item['content']['text']
                     break
             else:

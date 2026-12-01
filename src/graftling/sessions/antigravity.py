@@ -28,6 +28,7 @@ RECEIPT_TIME = [{'path': 'time', 'reason': 'ACP carries no native time; this is 
 
 
 def _now() -> int:
+    """Now, in epoch milliseconds (graftling's receipt time)."""
     return int(time.time() * 1000)
 
 
@@ -69,8 +70,16 @@ def split_usage(native: Mapping[str, Any]) -> dict | None:
 class AcpArchive:
     """Collect one ``agy acp`` Session into the bound archive, one turn at a time."""
 
-    def __init__(self, archive: SessionArchive, session: str, *, cwd: str, execution: str,
-                 extra_fields: Mapping[str, Any] | None = None, source: str | None = 'child') -> None:
+    def __init__(
+        self,
+        archive: SessionArchive,
+        session: str,
+        *,
+        cwd: str,
+        execution: str,
+        extra_fields: Mapping[str, Any] | None = None,
+    ) -> None:
+        """Map the child Session's archive (an existing one is reused, never replaced)."""
         self.archive = archive
         self.session = session
         self.execution = execution
@@ -80,10 +89,8 @@ class AcpArchive:
                   'native': {'runtime': RUNTIME, 'sessionId': session, 'locator': 'header'}}
         if extra_fields is not None:
             header['extra_fields'] = deepcopy(dict(extra_fields))
-        if source is not None:
-            header['source'] = source
-        if source in ('child', 'member'):
-            header['origin'] = 'subagent'
+        header['source'] = 'child'
+        header['origin'] = 'subagent'
         path = archive_path(archive.root, self.key)
         if path.is_file():
             retained = JsonlSessionStore(path).header
@@ -97,6 +104,7 @@ class AcpArchive:
     # -- the turn -----------------------------------------------------------
 
     def begin_turn(self, prompt: str, model: str | None) -> None:
+        """Start collecting one turn: its prompt and the model it runs on."""
         self.turns += 1
         self.turn = {'key': f'{self.execution}/{self.turns}', 'prompt': prompt, 'model': model or 'unknown',
                      'at': _now(), 'items': []}
@@ -107,6 +115,7 @@ class AcpArchive:
             self.turn['items'].append((_now(), deepcopy(dict(update))))
 
     def end_turn(self, reason: str, result: Mapping[str, Any] | None, *, error: str | None = None) -> None:
+        """Publish the turn with agy's stop reason and ``session/prompt`` result (or its error)."""
         if self.turn is None:
             return
         self.turn.update(reason=reason, result=deepcopy(dict(result)) if result else None, error=error,
@@ -122,6 +131,7 @@ class AcpArchive:
     # -- mapping ------------------------------------------------------------
 
     def _publish(self) -> None:
+        """Append this turn's events after the archive's committed ones (archiving on only)."""
         store = self.archive.store(self.key)
         if store is None:
             return
@@ -131,12 +141,21 @@ class AcpArchive:
         store.publish(events + mapped, source=SOURCE + '/' + self.execution, position=self.turns)
 
     def _events(self, seq: int, number: int) -> list[dict]:
+        """The v5 events of the current turn, numbered from ``seq`` as turn ``number``."""
         turn = self.turn
         key, model = turn['key'], turn['model']
         out: list[dict] = []
         locator = [0]
 
-        def add(kind: str, data: dict, at: int, *, surface: bool = False, record: Any = None) -> dict:
+        def add(
+            kind: str,
+            data: dict,
+            at: int,
+            *,
+            surface: bool = False,
+            record: Any = None,
+        ) -> dict:
+            """Append one event with its native locator and receipt-time note."""
             native = {'runtime': RUNTIME, 'sessionId': self.session, 'locator': f'{key}/{locator[0]}'}
             if record is not None:
                 native['record'] = record
@@ -153,6 +172,7 @@ class AcpArchive:
         last_assistant: dict | None = None
 
         def flush() -> None:
+            """Emit the assistant text and reasoning gathered since the last tool call."""
             nonlocal assistant, last_assistant, step
             if assistant is None:
                 return

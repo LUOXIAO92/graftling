@@ -61,6 +61,7 @@ class AntigravityDriver:
     supports_review = True
 
     def __init__(self, request: Mapping[str, Any]) -> None:
+        """Keep a detached copy of the host's validated launch request."""
         self.request = deepcopy(dict(request))
         self.turns: dict[str, AntigravityExecution] = {}
         self.lock = threading.Lock()
@@ -94,6 +95,10 @@ class AntigravityDriver:
             request['worktree_path'] = str(within_workspace(workspace, self.request['worktree_path']))
         return {'adapter_request': request, 'evidence': {}, 'cwd': request['worktree_path']}
 
+    def discovery_settings(self) -> dict:
+        """What ``models`` and ``create``'s model check add to a connection: this host's agy."""
+        return {'executable': self.request['executable']}
+
     def require_available(self, connection: Mapping[str, Any]) -> None:
         """Refuse when agy is not installed; its login is agy's own and shows at start."""
         if agy_executable(self.request.get('executable')) is None:
@@ -106,9 +111,11 @@ class AntigravityDriver:
         failure: list[BaseException] = []
 
         def framed(notice: Mapping[str, Any]) -> str:
+            """A child's end as this parent's next input, named as the other Runtimes name it."""
             return f"[subagents · {notice['agent']} → {run.agent}]\n{notice['body']}"
 
         def created(session: str, pid: int) -> None:
+            """Publish the bound Session, agy's process and the model that runs, then let start return."""
             run.events.session(session)
             run.events.process(runtime_pid=pid, **tree_facts(pid))
             if turn.model and turn.model != turn.request.get('model'):
@@ -131,6 +138,7 @@ class AntigravityDriver:
             else run.events.process(runtime_exit=outcome))
 
         def review_record(tool: str, request_id: str | None, decision: dict) -> None:
+            """Keep the reviewer's decision beside the execution, without the tool input."""
             from graftling.review import record_decision
 
             record_decision(run.directory, RUNTIME, tool, request_id, decision)
@@ -138,6 +146,7 @@ class AntigravityDriver:
         turn.review_record = review_record
 
         def receive(event: dict) -> bool | str:
+            """Queue a child's end into the running execution, else continue the retained Session."""
             if event['parent'] != run.agent or not event['session']:
                 return False
             turn.accepted.wait(RPC_SECONDS)
@@ -148,6 +157,7 @@ class AntigravityDriver:
             self.turns[run.execution] = turn
 
         def own() -> None:
+            """Run the execution and report its end only after agy has ended."""
             try:
                 result = turn.run()
                 for dropped in turn.take_unseen():
@@ -174,6 +184,7 @@ class AntigravityDriver:
                               getattr(error, 'message', None) or str(error))
 
     def _turn(self, run: Run) -> AntigravityExecution:
+        """This process's owner of ``run``; ``not-owned`` otherwise."""
         with self.lock:
             turn = self.turns.get(run.execution)
         if turn is None:
@@ -181,20 +192,24 @@ class AntigravityDriver:
         return turn
 
     def deliver(self, run: Run, message: str) -> None:
+        """Queue ``message`` as the next turn of the running execution."""
         try:
             self._turn(run).deliver(message)
         except RuntimeAdapterError as error:
             raise AgentsError(error.code, error.message) from None
 
     def interrupt(self, run: Run) -> bool:
+        """Cancel the running turn natively; the owner confirms agy's end."""
         return self._turn(run).terminate()
 
     def requests(self, run: Run) -> list[dict]:
+        """agy's permission requests that wait for the parent."""
         with self.lock:
             turn = self.turns.get(run.execution)
         return [] if turn is None else turn.requests()
 
     def reply(self, run: Run, request: Mapping[str, Any], response: Mapping[str, Any]) -> dict:
+        """Answer one pending permission request once."""
         try:
             return self._turn(run).reply(request.get('request_token'), response)
         except RuntimeAdapterError as error:

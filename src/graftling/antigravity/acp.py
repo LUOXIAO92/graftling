@@ -1,10 +1,10 @@
 """Google Antigravity as a child Runtime: the official, unmodified ``agy acp`` over ACP stdio.
 
-graftling starts ``agy acp`` (Agent Client Protocol, newline-delimited JSON-RPC 2.0 on
-stdin/stdout) as one owned process per execution and speaks only the protocol's public
-methods: ``initialize``, ``session/new`` or ``session/load``, ``session/set_model`` (or
-``session/set_config_option``), ``session/set_mode``, ``session/prompt`` and
-``session/cancel``; it answers ``session/request_permission`` and refuses every other
+graftling starts ``agy acp --stdio`` (Agent Client Protocol, newline-delimited JSON-RPC 2.0
+on stdin/stdout) as one owned process per execution and speaks only the protocol's public
+methods: ``initialize``, ``session/new`` or ``session/load``, ``session/set_model``,
+``session/set_config_option`` (``thought_level``), ``session/set_mode``, ``session/prompt``
+and ``session/cancel``; it answers ``session/request_permission`` and refuses every other
 client method (no file system or terminal is offered). agy keeps its own login: nothing
 here reads, copies or forwards a credential, and nothing exposes a model endpoint.
 """
@@ -24,7 +24,7 @@ import time
 from typing import Any, Callable, Mapping
 import uuid
 
-from graftling.child_env import child_environment
+from graftling.child_env import child_environment, consumer_environment
 from graftling.member_processes import MEMBER_RUN_ENV, new_marker
 from graftling.process_tree import KILL, TERMINATE, OwnedTree
 from graftling.runtime import RuntimeAdapterError
@@ -51,36 +51,26 @@ def agy_executable(configured: str | None = None) -> str | None:
 
 
 def agy_argv(executable: str, arguments: list[str] | tuple[str, ...] = ()) -> list[str]:
-    """The command line of ``agy acp``; a Windows ``.cmd``/``.bat`` launcher runs through ``cmd.exe``.
+    """The command line of ``agy acp --stdio``; a Windows ``.cmd``/``.bat`` launcher runs through ``cmd.exe``.
 
     The arguments are graftling's own fixed flags, never model text, so the
     command interpreter sees nothing a model chose.
     """
+    command = [executable, 'acp', '--stdio', *arguments]
     if os.name == 'nt' and Path(executable).suffix.lower() in ('.cmd', '.bat'):
-        return [os.environ.get('COMSPEC') or 'cmd.exe', '/d', '/s', '/c', executable, 'acp', *arguments]
-    return [executable, 'acp', *arguments]
+        return [os.environ.get('COMSPEC') or 'cmd.exe', '/d', '/s', '/c', *command]
+    return command
 
 
-def offered_models(result: Mapping[str, Any]) -> tuple[list[dict], str | None, str | None]:
-    """``(models, current id, config option id)`` from a ``session/new``/``session/load`` result.
+def offered_models(result: Mapping[str, Any]) -> tuple[list[dict], str | None]:
+    """``(models, current id)`` from a ``session/new``/``session/load`` result's ``models``.
 
-    ``models`` is ``[{"id", "name"}]`` from ACP ``models.availableModels``, else from a
-    ``configOptions`` entry of category ``model`` (whose id is returned third).
+    ``models`` is ``[{"id", "name"}]`` from ACP ``models.availableModels``.
     """
-    block = result.get('models') if isinstance(result.get('models'), Mapping) else None
-    if block and isinstance(block.get('availableModels'), list):
-        models = [{'id': item['modelId'], 'name': item.get('name') or item['modelId']}
-                  for item in block['availableModels'] if isinstance(item, Mapping) and item.get('modelId')]
-        return models, block.get('currentModelId'), None
-    for option in result.get('configOptions') or []:
-        if isinstance(option, Mapping) and (option.get('category') == 'model' or option.get('id') == 'model'):
-            models = []
-            for entry in option.get('options') or []:
-                for item in entry.get('options', [entry]) if isinstance(entry, Mapping) else []:
-                    if isinstance(item, Mapping) and item.get('value'):
-                        models.append({'id': item['value'], 'name': item.get('name') or item['value']})
-            return models, option.get('currentValue'), option.get('id')
-    return [], None, None
+    block = result.get('models') if isinstance(result.get('models'), Mapping) else {}
+    models = [{'id': item['modelId'], 'name': item.get('name') or item['modelId']}
+              for item in block.get('availableModels') or [] if isinstance(item, Mapping) and item.get('modelId')]
+    return models, block.get('currentModelId')
 
 
 class AcpProcess:
@@ -90,10 +80,18 @@ class AcpProcess:
     thread; a request handler answers later with :meth:`respond`.
     """
 
-    def __init__(self, argv: list[str], cwd: Path, env: Mapping[str, str], stderr: Path, *,
-                 marker: str | None = None,
-                 on_notification: Callable[[dict], None] = lambda message: None,
-                 on_request: Callable[[dict], None] | None = None) -> None:
+    def __init__(
+        self,
+        argv: list[str],
+        cwd: Path,
+        env: Mapping[str, str],
+        stderr: Path,
+        *,
+        marker: str | None = None,
+        on_notification: Callable[[dict], None] = lambda message: None,
+        on_request: Callable[[dict], None] | None = None,
+    ) -> None:
+        """Keep the launch; nothing starts before :meth:`start`."""
         self.argv, self.cwd, self.env, self.stderr_path = argv, cwd, dict(env), stderr
         self.marker = marker
         self.on_notification = on_notification
@@ -119,6 +117,7 @@ class AcpProcess:
             raise RuntimeAdapterError('RUNTIME_START_FAILED', f'agy acp could not start: {error}') from None
 
         def drain_stderr() -> None:
+            """Keep agy's stderr in the execution's log file."""
             for line in self.proc.stderr:
                 stderr.write(line)
                 stderr.flush()
@@ -130,6 +129,7 @@ class AcpProcess:
         return self.proc.pid
 
     def _read(self) -> None:
+        """Dispatch agy's requests, notifications and responses until its output closes."""
         assert self.proc is not None
         try:
             for line in self.proc.stdout:
@@ -161,6 +161,7 @@ class AcpProcess:
                 slot.put({'error': {'code': 'closed', 'message': 'agy acp closed its output.'}})
 
     def _send(self, document: dict) -> None:
+        """Write one JSON-RPC message; a closed transport raises without confirming the end."""
         with self.write_lock:
             if self.proc is None or self.proc.poll() is not None or self.closed.is_set():
                 raise RuntimeAdapterError('RUNTIME_TRANSPORT_FAILED', 'agy acp transport is closed.',
@@ -207,9 +208,11 @@ class AcpProcess:
         return result if isinstance(result, dict) else {}
 
     def notify(self, method: str, params: Mapping[str, Any]) -> None:
+        """Send one notification (no response)."""
         self._send({'jsonrpc': '2.0', 'method': method, 'params': dict(params)})
 
     def respond(self, identity: Any, result: Any = None, error: Mapping[str, Any] | None = None) -> None:
+        """Answer agy's request ``identity`` with ``result`` or ``error``."""
         document = {'jsonrpc': '2.0', 'id': identity}
         document.update({'error': dict(error)} if error is not None else {'result': result})
         self._send(document)
@@ -245,8 +248,11 @@ def child_launch_environment(request: Mapping[str, Any], marker: str) -> dict:
     workspace might load into this child that it runs under a managed child, so it
     never adopts the host's identity there.
     """
+    from graftling.connection import CONNECTION_ENV
+
     environment = child_environment(os.environ, declared=request.get('pass_env') or ())
-    for name in ('GRAFTLING_CONNECTION', 'GRAPHTRAJ_CLI_CONNECTION', 'AGENTS_CONNECTION'):
+    # No inherited channel reaches agy, a consumer's included (PUBLIC_API 1.4).
+    for name in ('AGENTS_CONNECTION', CONNECTION_ENV, *consumer_environment()[0]):
         environment.pop(name, None)
     environment[MEMBER_RUN_ENV] = marker
     return environment
@@ -262,6 +268,7 @@ def initialize(process: AcpProcess) -> dict:
 
 
 def _version() -> str:
+    """graftling's installed version, for ``clientInfo``."""
     try:
         from importlib.metadata import version
 
@@ -285,7 +292,7 @@ def list_models(executable: str, *, arguments: tuple[str, ...] = (), timeout: fl
         try:
             initialize(process)
             result = process.result('session/new', {'cwd': folder, 'mcpServers': []}, timeout)
-            models, current, _ = offered_models(result)
+            models, current = offered_models(result)
             return {'models': models, 'current': current}
         finally:
             process.close()
@@ -300,8 +307,15 @@ class AntigravityExecution:
     permission ``cancelled`` and keeps ownership until agy ends the turn and its process.
     """
 
-    def __init__(self, request: Mapping[str, Any], prompt: str, directory: Path,
-                 created: Callable[[str, int], None], expected_session: str | None) -> None:
+    def __init__(
+        self,
+        request: Mapping[str, Any],
+        prompt: str,
+        directory: Path,
+        created: Callable[[str, int], None],
+        expected_session: str | None,
+    ) -> None:
+        """Keep the launch request and first prompt; nothing starts before :meth:`run`."""
         self.request = dict(request)
         self.prompt = prompt
         self.directory = Path(directory)
@@ -332,6 +346,7 @@ class AntigravityExecution:
 
     @property
     def execution_id(self) -> str:
+        """This execution's own id, known before agy starts."""
         return self._execution_id
 
     # -- launch ---------------------------------------------------------
@@ -363,7 +378,7 @@ class AntigravityExecution:
 
     def _choose_model(self, result: Mapping[str, Any]) -> None:
         """Run exactly the requested model (never another), else agy's current one."""
-        models, current, option = offered_models(result)
+        models, current = offered_models(result)
         wanted = self.request.get('model')
         if wanted and wanted != current:
             if wanted not in [model['id'] for model in models]:
@@ -372,12 +387,9 @@ class AntigravityExecution:
                                           f"{[model['id'] for model in models]}.")
             response = self.process.call('session/set_model', {'sessionId': self.session, 'modelId': wanted})
             if 'error' in response:
-                if (response['error'] or {}).get('code') != METHOD_NOT_FOUND or option is None:
-                    raise RuntimeAdapterError('RUNTIME_MODEL_UNAVAILABLE',
-                                              f"agy did not switch to model {wanted!r}: "
-                                              f"{(response['error'] or {}).get('message')}")
-                self.process.result('session/set_config_option',
-                                    {'sessionId': self.session, 'configId': option, 'value': wanted})
+                raise RuntimeAdapterError('RUNTIME_MODEL_UNAVAILABLE',
+                                          f"agy did not switch to model {wanted!r}: "
+                                          f"{(response['error'] or {}).get('message')}")
             current = wanted
         effort = self.request.get('reasoning_effort')
         if effort:
@@ -397,6 +409,7 @@ class AntigravityExecution:
     # -- native traffic -------------------------------------------------
 
     def _notification(self, message: dict) -> None:
+        """Collect one ``session/update`` of this Session's running turn; replays of a load are skipped."""
         if message.get('method') != 'session/update':
             return
         params = message.get('params') or {}
@@ -413,6 +426,7 @@ class AntigravityExecution:
                 self.collector.update(update)
 
     def _request(self, message: dict) -> None:
+        """Handle a permission request off the reader thread; refuse every other client method."""
         if message.get('method') != PERMISSION_METHOD or (message.get('params') or {}).get('sessionId') != self.session:
             self.process.respond(message['id'], error={'code': METHOD_NOT_FOUND,
                                                        'message': f"graftling does not serve {message.get('method')}."})
@@ -450,6 +464,7 @@ class AntigravityExecution:
             self.parent_notice(details)
 
     def _ask_reviewer(self, params: Mapping[str, Any]) -> dict:
+        """The reviewer's decision on one tool call; any failure is a failed review (escalate)."""
         from graftling.approval import parse_decision, review_failed
         from graftling.review import build_request, review_call
 
@@ -463,6 +478,7 @@ class AntigravityExecution:
             return review_failed(f'{type(error).__name__} while asking the reviewer')
 
     def _answer(self, identity: Any, result: dict) -> None:
+        """Answer agy's request, ignoring a transport agy already closed."""
         try:
             self.process.respond(identity, result)
         except RuntimeAdapterError:
@@ -471,6 +487,7 @@ class AntigravityExecution:
     # -- control ----------------------------------------------------------
 
     def requests(self) -> list[dict]:
+        """The permission requests that wait for the parent."""
         with self.lock:
             return [dict(details) for details in self.pending.values()]
 
@@ -571,8 +588,6 @@ class AntigravityExecution:
 
     def run(self) -> dict:
         """Start agy, bind the Session, run every queued turn, then close and reap agy."""
-        from graftling.process_tree import tree_facts  # noqa: F401 - the driver records facts
-
         outcome, last, failure = 'completed', None, None
         exited = False
         with ExitStack() as resources:
@@ -649,7 +664,7 @@ class AntigravityExecution:
 def _config_values(result: Mapping[str, Any], category: str) -> list[str]:
     """The values a ``configOptions`` entry of ``category`` offers."""
     for option in result.get('configOptions') or []:
-        if isinstance(option, Mapping) and (option.get('category') == category or option.get('id') == category):
+        if isinstance(option, Mapping) and option.get('category') == category:
             return [item.get('value') for item in option.get('options') or [] if isinstance(item, Mapping)]
     return []
 

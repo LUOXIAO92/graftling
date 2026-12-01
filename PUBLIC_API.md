@@ -1468,21 +1468,22 @@ the ends kept `held`, and the lines in `host.log`.
 
 ### 1.9 Google Antigravity as a child Runtime: `agy acp` (unreleased, 678)
 
-`antigravity` children run the official, unmodified `agy acp`: the Agent Client Protocol
-(newline-delimited JSON-RPC 2.0) on the child's stdin and stdout. graftling starts one
-`agy acp` process per execution, in its own process tree (a POSIX process group, a Windows
+`antigravity` children run the official, unmodified `agy acp --stdio`: the Agent Client
+Protocol (newline-delimited JSON-RPC 2.0) on the child's stdin and stdout. graftling starts
+one `agy acp --stdio` process per execution, in its own process tree (a POSIX process group, a Windows
 job), with the working directory as `cwd`. It never reads, copies or forwards agy's login or
 any credential, and it serves no model endpoint: agy runs its own agent loop with its own
 login. The behaviour below is shown by stand-in tests (`tests/agy_acp_standin.py`, shaped
-after a real `agy acp` 1.5.20 on macOS); the protocol facts that real `agy acp` showed to
-the probes in `tests/agy_acp_probe/` are listed in `docs/install/antigravity.md`. No
-graftling-managed child has yet run on a real `agy acp`.
+after a real `agy acp` 1.5.20 on macOS); the protocol facts that real `agy acp` showed to a
+standalone probe are listed in `docs/install/antigravity.md`. No graftling-managed child has
+yet run on a real `agy acp`.
 
 **Host settings.** `runtimes.antigravity` (Claude Code, Codex and Antigravity hosts) or the
 `antigravity` key (Pi and DSH host configurations) is an object with the optional keys
 `executable` (default `agy` on `PATH`; on Windows a `.cmd`/`.bat` launcher runs through
-`cmd.exe /d /s /c` with graftling's fixed arguments only), `model` (the default model id),
-`mode` (an ACP session mode id, applied with `session/set_mode`), `sandbox` (boolean: adds
+`cmd.exe /d /s /c` with graftling's fixed arguments only; `models` and `create`'s model
+check ask this agy too), `model` (the default model id), `mode` (an ACP session mode id for
+every child of the host, applied with `session/set_mode`; `create` cannot choose one), `sandbox` (boolean: adds
 `--sandbox`) and `add_dirs` (absolute directories, each `--add-dir`). Another key, a wrong
 type, or a missing `agy` refuses the host's start (`invalid-config`, `runtime-unavailable`).
 
@@ -1505,16 +1506,16 @@ accepts a call only from a process in the started `agy acp` tree, by the same ke
 check as every other Runtime (POSIX: a descendant; Windows: in its job).
 
 **Environment.** The child environment rule of 3.1 (so no `ANTIGRAVITY_*` variable), without
-any inherited `GRAFTLING_CONNECTION`, `GRAPHTRAJ_CLI_CONNECTION` or `AGENTS_CONNECTION`, plus
+any inherited `GRAFTLING_CONNECTION`, `AGENTS_CONNECTION` or installed consumer's
+`connection` variable (1.4), plus
 `GRAFTLING_MEMBER_RUN`: a graftling Antigravity host plugin a workspace loads into the child
 sees it and does not act as a host there (1.8).
 
-**Models.** `models` and `create`'s model check ask a fresh `agy acp` (`initialize` and
-`session/new` in an empty temporary directory, no prompt) for the models of this login
-(`models.availableModels`, else a `configOptions` entry of category `model`); provider
-`antigravity`, `supported_efforts` `null`. A `create` `model` (or the host's default `model`)
-is switched to with `session/set_model`, else `session/set_config_option`; a model agy does
-not offer fails the run with `RUNTIME_MODEL_UNAVAILABLE`, never another model. Without one the
+**Models.** `models` and `create`'s model check ask a fresh `agy acp --stdio` of the host's
+`executable` (`initialize` and `session/new` in an empty temporary directory, no prompt) for
+the models of this login (`models.availableModels`); provider `antigravity`,
+`supported_efforts` `null`. A `create` `model` (or the host's default `model`) is switched to
+with `session/set_model`; a model agy does not offer fails the run with `RUNTIME_MODEL_UNAVAILABLE`, never another model. Without one the
 child runs agy's current model, which `status` shows as `resolved_model`. agy's model ids end
 with their thinking level (`-low`, `-medium`, `-high`, `-xhigh`). `reasoning_effort` sets agy's
 `thought_level` configuration option (`session/set_config_option`) after the model, and
@@ -1527,7 +1528,8 @@ at `create` with `invalid-config`.
 `antigravity`) one turn at a time: `turn/start`; the prompt as `user/message`; agy's thought
 and message chunks as `assistant/message` reasoning and text blocks, source
 `{"kind": "model", "provider": "antigravity", "model": <the model the turn ran on>}`; each
-`tool_call` as `tool/call` (name: its title, arguments: its `rawInput`) and its final
+`tool_call` as `tool/call` (name: agy's `name`, else its `title`, else its `kind`;
+arguments: its `rawInput`) and its final
 `tool_call_update` as `tool/result`; `turn/end` (`stop`, agy's other stop reasons, `aborted`
 for a cancelled turn, `error`). The `session/prompt` result's `usage`, when agy reports one,
 becomes the turn's last assistant message `usage`, each figure under its v5 name:

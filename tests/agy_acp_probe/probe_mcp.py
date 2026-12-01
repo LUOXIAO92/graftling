@@ -3,9 +3,9 @@
 Run as ``python3 -I probe_mcp.py <evidence directory>``. On start it writes
 ``mcp-<pid>.json`` there: its PID, its ancestors (PID and command, from ``ps``),
 the NAMES of its environment variables and whether ``GRAFTLING_CONNECTION`` (or
-``PROBE678_TOKEN``) arrived with the value the probe set. It never reads a file
+``PROBE_TOKEN``) arrived with the value the probe set. It never reads a file
 outside the evidence directory. It offers one tool, ``probe_echo``.
-Python 3.9 compatible: ``/usr/bin/python3`` on macOS runs it.
+Python 3.9 compatible.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import sys
 import time
 
 EVIDENCE = sys.argv[1]
-WATCHED = ('GRAFTLING_CONNECTION', 'PROBE678_TOKEN')
+WATCHED = ('GRAFTLING_CONNECTION', 'PROBE_TOKEN')
 
 
 def ancestors(pid: int) -> list:
@@ -54,7 +54,7 @@ START = {'pid': os.getpid(), 'ppid': os.getppid(), 'started': time.time(), 'cwd'
 record(f'mcp-{os.getpid()}.json', START)
 CALLS = []
 
-TOOL = {'name': 'probe_echo', 'description': 'Echo the given text back, prefixed with probe678.',
+TOOL = {'name': 'probe_echo', 'description': 'Echo the given text back, prefixed with probe.',
         'inputSchema': {'type': 'object', 'properties': {'text': {'type': 'string'}}, 'required': ['text']}}
 
 
@@ -63,14 +63,14 @@ def answer(message: dict):
     params = message.get('params') or {}
     if method == 'initialize':
         return {'protocolVersion': params.get('protocolVersion') or '2025-06-18',
-                'capabilities': {'tools': {}}, 'serverInfo': {'name': 'probe678', 'version': '1'}}
+                'capabilities': {'tools': {}}, 'serverInfo': {'name': 'probe', 'version': '1'}}
     if method == 'tools/list':
         return {'tools': [TOOL]}
     if method == 'tools/call':
         text = str((params.get('arguments') or {}).get('text', ''))
         CALLS.append({'at': time.time(), 'params': params})
         record(f'mcp-{os.getpid()}-calls.json', {'calls': CALLS})
-        return {'content': [{'type': 'text', 'text': f'probe678:{text}'}], 'isError': False}
+        return {'content': [{'type': 'text', 'text': f'probe:{text}'}], 'isError': False}
     if method == 'ping':
         return {}
     return None

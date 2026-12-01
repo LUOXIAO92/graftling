@@ -452,11 +452,13 @@ def _dsh_route(connection: Mapping[str, Any]) -> list[dict]:
 def _antigravity(connection: Mapping[str, Any], cwd: Path) -> dict:
     """Ask ``agy acp`` itself (``initialize`` and ``session/new``, no prompt) for this login's models.
 
+    ``executable`` is the host's configured agy (the driver adds it), else ``agy`` on PATH.
+
     agy keeps its own login; no credential file is read and no fixed catalog is used.
     """
     from graftling.antigravity.acp import agy_executable, list_models
 
-    executable = agy_executable()
+    executable = agy_executable(connection.get('executable'))
     if executable is None:
         raise ValueError('agy is not installed.')
     found = list_models(executable, timeout=TIMEOUT)

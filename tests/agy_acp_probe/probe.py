@@ -7,7 +7,7 @@ Every message in both directions is appended to ``<evidence root>/<step>/<name>.
 FACT lines go to stdout and ``facts.json``. The probe never reads, prints or copies a
 credential file: login is judged only by whether ``session/new`` succeeds. Every started
 process gets an allowlist environment (HOME USER PATH TERM TMPDIR LANG); no ANTIGRAVITY_*.
-Python 3.9 compatible (``/usr/bin/python3``).
+Python 3.9 compatible; its MCP server runs on the same interpreter.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ EV = os.path.join(EVROOT, STEP)
 os.makedirs(EV, exist_ok=True)
 ALLOW = ('HOME', 'USER', 'PATH', 'TERM', 'TMPDIR', 'LANG')
 CREDENTIAL_LIKE = re.compile(r'(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|AUTH|OAUTH|ANTIGRAVITY|GEMINI|GOOGLE)', re.I)
-PY = '/usr/bin/python3'
+PY = sys.executable
 PROMPT_SECONDS = 180.0
 FACTS = {}
 CHEAP = ('flash-lite', 'flash', 'haiku', 'mini', 'lite', 'fast')
@@ -55,7 +55,7 @@ def project(name: str) -> str:
     """A marked scratch project with no Harness/customization marker in it or any ancestor."""
     path = os.path.join(SCRATCH, f'project-{name}')
     os.makedirs(path, exist_ok=True)
-    open(os.path.join(SCRATCH, '.made-by-agy-acp-probe-678'), 'a').close()
+    open(os.path.join(SCRATCH, '.made-by-agy-acp-probe'), 'a').close()
     probe = path
     while True:
         for marker in ('AGENTS.md', '.agents', 'GEMINI.md', '.git', '.graphtraj', '.claude', '.agent'):
@@ -187,7 +187,7 @@ def initialize(acp: Acp) -> dict:
     response = acp.call('initialize', {'protocolVersion': 1,
                                        'clientCapabilities': {'fs': {'readTextFile': False, 'writeTextFile': False},
                                                               'terminal': False},
-                                       'clientInfo': {'name': 'graftling-probe-678', 'version': '0'}})
+                                       'clientInfo': {'name': 'graftling-agy-acp-probe', 'version': '0'}})
     fact(f'{acp.name}.initialize', response)
     return response.get('result') or {}
 
@@ -195,8 +195,8 @@ def initialize(acp: Acp) -> dict:
 def mcp_servers(token: str | None) -> list:
     if token is None:
         return []
-    return [{'name': 'probe678', 'command': PY, 'args': ['-I', os.path.join(HERE, 'probe_mcp.py'), EV],
-             'env': [{'name': 'GRAFTLING_CONNECTION', 'value': token}, {'name': 'PROBE678_TOKEN', 'value': token}]}]
+    return [{'name': 'probe', 'command': PY, 'args': ['-I', os.path.join(HERE, 'probe_mcp.py'), EV],
+             'env': [{'name': 'GRAFTLING_CONNECTION', 'value': token}, {'name': 'PROBE_TOKEN', 'value': token}]}]
 
 
 def model_choices(result: dict) -> tuple:
@@ -369,7 +369,7 @@ def step_caps() -> bool:
 
 def step_mcp() -> bool:
     cwd = project('mcp')
-    token = 'probe678-' + uuid.uuid4().hex[:12]
+    token = 'probe-' + uuid.uuid4().hex[:12]
     fact('token_sent', token)
     acp = Acp('mcp', cwd)
     acp.on_request = lambda message: allow(message, 'mcp')
@@ -379,7 +379,7 @@ def step_mcp() -> bool:
         save('session.json', {'sessionId': session, 'cwd': cwd, 'token': token})
         time.sleep(3.0)
         fact('mcp_started_by_session_new', len(mcp_records()) > 0)
-        response = prompt(acp, session, 'Call the MCP tool probe_echo (server probe678) with text "hello678". '
+        response = prompt(acp, session, 'Call the MCP tool probe_echo (server probe) with text "hello-probe". '
                                          'Then reply with exactly the text the tool returned, nothing else.')
         try:
             tree = subprocess.run(['/bin/ps', '-A', '-o', 'pid=,ppid=,command='], capture_output=True,
@@ -429,7 +429,7 @@ def step_permission() -> bool:
     fact('sandbox_flag_exists', len(runs) == 2)
     for label, extra in runs:
         cwd = project(f'permission-{label}')
-        target = f'probe678-{label}.txt'
+        target = f'probe-{label}.txt'
         if os.path.exists(os.path.join(cwd, target)):
             os.remove(os.path.join(cwd, target))
         acp = Acp(f'permission-{label}', cwd, extra)
@@ -439,7 +439,7 @@ def step_permission() -> bool:
             session, _ = new_session(acp, cwd)
             before = len(PERMISSIONS)
             response = prompt(acp, session, f'Use your shell/terminal tool to run exactly this command in the current '
-                                            f'directory: echo probe678 > {target}   Then reply with the single word done.')
+                                            f'directory: echo probe > {target}   Then reply with the single word done.')
             fact(f'{label}.permission_asked', len(PERMISSIONS) > before)
             fact(f'{label}.file_created', os.path.exists(os.path.join(cwd, target)))
             fact(f'{label}.tool_calls', [m['params']['update'] for _, m in acp.updates
@@ -545,7 +545,7 @@ def step_resume() -> bool:
             text = ''.join(((m['params']['update'].get('content') or {}).get('text') or '')
                            for at, m in acp.updates if at >= began and
                            ((m.get('params') or {}).get('update') or {}).get('sessionUpdate') == 'agent_message_chunk')
-            fact('reply_mentions_earlier_tool_result', 'probe678:hello678' in text)
+            fact('reply_mentions_earlier_tool_result', 'probe:hello-probe' in text)
             ok = 'result' in reply
         scan_usage(acp)
     finally:

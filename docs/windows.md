@@ -9,7 +9,7 @@ Windows versions have not been tried. (See the [README](../README.md) for an ove
 | Codex | Yes, via `graftling.codex.host` | Yes |
 | Pi | Yes, via the Pi extension | No: `create` fails with `unsupported-runtime` because Pi children run only inside `srt`, whose Windows support is still alpha |
 | DSH | Yes, via the DSH plugin | Yes |
-| Google Antigravity | Not tried ([Antigravity](install/antigravity.md#windows)) | Never |
+| Google Antigravity | Not tried ([Antigravity](install/antigravity.md#windows)) | Not tried: only the command line for an `agy.cmd` launcher is checked, under an emulation of Windows on macOS |
 
 Observed on a real Windows host: Claude Code (2.1.314), Pi (1.4.0), and DSH (0.2.2-rc.5)
 hosts each created and received replies from a DSH child; the Claude Code host refused a

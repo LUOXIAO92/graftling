@@ -11,18 +11,20 @@ import os
 from pathlib import Path
 import sys
 import time
+from typing import Any, Callable
 from uuid import uuid4
 
 import pytest
 
 from graftling import AgentsError
-from graftling.antigravity import acp
 from graftling.approval import check_reply
-from graftling.antigravity.driver import antigravity_child_driver
+from graftling.antigravity.driver import AntigravityDriver, antigravity_child_driver
 from graftling.claude.host import IndependentCalls
 from graftling.connection import connection_operation
 from graftling.sessions.archive import JsonlSessionStore
 from graftling.sessions.protocol import validate_session
+from posix_only import posix_only
+from test_windows_emulation_619 import emulated
 
 STANDIN = Path(__file__).with_name('agy_acp_standin.py')
 
@@ -49,6 +51,8 @@ def agy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
     # A host running inside Antigravity has these; no child may receive one.
     monkeypatch.setenv('ANTIGRAVITY_LS_ADDRESS', '127.0.0.1:1')
     monkeypatch.setenv('ANTIGRAVITY_CSRF_TOKEN', 'secret-csrf')
+    # An inherited channel (this host's own, were it a child) never reaches agy.
+    monkeypatch.setenv('GRAFTLING_CONNECTION', str(tmp_path / 'inherited-channel'))
     return {'state': state, 'launcher': launcher}
 
 
@@ -60,7 +64,8 @@ def requests_of(state: Path, method: str) -> list[dict]:
     return [row for row in rows if row['method'] == method]
 
 
-def until(check, timeout: float = 20.0):
+def until(check: Callable[[], Any], timeout: float = 20.0) -> Any:
+    """``check()``'s first truthy value within ``timeout`` seconds."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         value = check()
@@ -135,10 +140,11 @@ def test_create_runs_agy_acp_and_continues_the_same_session(main: Main, agy: dic
     assert (node['runtime'], node['state']) == ('antigravity', 'standby')
     # Only the unmodified agy acp entry ran, with no ANTIGRAVITY_* variable and with the member marker.
     calls = [json.loads(line) for line in (agy['state'] / 'calls.jsonl').read_text().splitlines()]
-    assert {tuple(call['argv']) for call in calls} == {('acp',)}
+    assert {tuple(call['argv']) for call in calls} == {('acp', '--stdio')}
     for call in calls:
         assert not [name for name in call['env_names'] if name.upper().startswith('ANTIGRAVITY_')]
         assert 'GRAFTLING_MEMBER_RUN' in call['env_names']
+        assert 'GRAFTLING_CONNECTION' not in call['env_names']
     main('retire', agent=agent)
     assert main('status')['result']['agents'] == [] or all(
         item['agent'] != agent or item.get('retired_at') for item in main('status')['result']['agents'])
@@ -179,21 +185,21 @@ def test_the_member_mcp_server_carries_its_own_authenticated_connection(main: Ma
     # agy asks before every MCP tool call too.
     [pending] = until(lambda: main('requests', agent=agent)['result']['requests'])
     assert pending['params']['toolCall']['name'] == 'mcp_graftling_subagents'
-    main('reply', agent=agent, request=pending, response={'optionId': 'allow'})
-    done = main.ended(agent)
-    assert done['outcome'] == 'completed'
-    assert '"agents"' in done['last_message'] and 'error' not in done['last_message'], done['last_message']
     [created] = requests_of(agy['state'], 'session/new')
     [server] = created['params']['mcpServers']
     env = {item['name']: item['value'] for item in server['env']}
     assert server['name'] == 'graftling' and server['args'] == ['-I', '-m', 'graftling.mcp']
     assert env['GRAFTLING_NATIVE_RUNTIME'] == 'antigravity'
-    # The address itself grants nothing: this test process is outside the member's agy tree.
+    # While the execution and its channel live, the address alone grants nothing to a process
+    # outside the member's agy tree, such as this test.
     with pytest.raises(AgentsError) as refused:
         connection_operation(env['GRAFTLING_CONNECTION'], {'tool': 'subagents', 'arguments': json.loads(request)},
                              authenticate=True, await_accepted=True)
-    assert refused.value.code in ('authority-denied', 'unavailable', 'connection-closed') or 'closed' in str(
-        refused.value)
+    assert refused.value.code == 'authority-denied', refused.value
+    main('reply', agent=agent, request=pending, response={'optionId': 'allow'})
+    done = main.ended(agent)
+    assert done['outcome'] == 'completed'
+    assert '"agents"' in done['last_message'] and 'error' not in done['last_message'], done['last_message']
 
 
 def shell(command: str) -> str:
@@ -314,19 +320,25 @@ def reviewed_config(tmp_path: Path) -> str:
 
 
 def test_a_reviewer_allows_a_call_but_never_running_it_outside_agys_sandbox(tmp_path: Path, agy: dict) -> None:
-    """With --sandbox agy asks again with BypassSandbox: an allowing reviewer still leaves that to the parent."""
+    """Under --sandbox agy asks for the sandboxed run, then again with BypassSandbox.
+
+    The reviewer's allow answers the first itself; the second is held for the parent.
+    """
     made = Main(tmp_path, {'sandbox': True}, config=reviewed_config(tmp_path))
     try:
         agent = made('create', runtime='antigravity', instruction=shell('echo x > out.txt'))['agent']
         [pending] = until(lambda: made('requests', agent=agent)['result']['requests'])
         assert pending['params']['toolCall']['rawInput']['BypassSandbox'] is True
         assert pending['params']['review']['decision'] == 'allow'
+        reviewed = [json.loads(line)['decision'] for path in made.root.rglob('review.jsonl')
+                    for line in path.read_text().splitlines()]
+        assert reviewed == ['allow', 'allow']
         made('reply', agent=agent, request=pending, response={'optionId': 'deny'})
         assert made.ended(agent)['last_message'] == 'rejected'
         assert not (made.cwd / 'out.txt').exists()
         calls = [json.loads(line) for line in (agy['state'] / 'calls.jsonl').read_text().splitlines()]
         assert {tuple(call['argv']) for call in calls if call['argv'][:1] == ['acp']
-                and '--help' not in call['argv']} == {('acp', '--sandbox')}
+                and '--help' not in call['argv']} == {('acp', '--stdio', '--sandbox')}
     finally:
         made.stop()
 
@@ -341,6 +353,20 @@ def test_a_reviewer_allow_answers_agy_without_the_parent(tmp_path: Path, agy: di
         made.stop()
 
 
+def test_models_ask_the_hosts_configured_agy(tmp_path: Path, agy: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With runtimes.antigravity.executable set, models and create's model check ask that agy, not PATH's."""
+    monkeypatch.setenv('PATH', os.pathsep.join(part for part in os.environ['PATH'].split(os.pathsep)
+                                               if Path(part) != agy['launcher'].parent))
+    made = Main(tmp_path, {'executable': str(agy['launcher'])})
+    try:
+        [listed] = made('models', runtime='antigravity')['result']['connections']
+        assert listed['status'] == 'available' and listed['groups']
+        agent = made('create', runtime='antigravity', instruction='hello', model='gemini-4-neon-low')['agent']
+        assert made.ended(agent)['outcome'] == 'completed'
+    finally:
+        made.stop()
+
+
 def test_host_settings_are_checked_at_start(tmp_path: Path, agy: dict) -> None:
     with pytest.raises(AgentsError) as refused:
         antigravity_child_driver({'unknown': 1}, tmp_path)
@@ -349,13 +375,23 @@ def test_host_settings_are_checked_at_start(tmp_path: Path, agy: dict) -> None:
         antigravity_child_driver({'executable': str(tmp_path / 'missing-agy')}, tmp_path)
     assert refused.value.code == 'runtime-unavailable'
     driver = antigravity_child_driver({'sandbox': True, 'add_dirs': [str(tmp_path)]}, tmp_path)
-    assert driver.request['arguments'] == ['--sandbox', '--add-dir', str(tmp_path)]
+    assert isinstance(driver, AntigravityDriver)
 
 
-def test_windows_runs_a_cmd_launcher_through_cmd_with_fixed_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(acp.os, 'name', 'nt')
-    monkeypatch.setenv('COMSPEC', r'C:\Windows\System32\cmd.exe')
-    assert acp.agy_argv(r'C:\Users\u\AppData\Roaming\npm\agy.cmd', ['--sandbox']) == [
-        r'C:\Windows\System32\cmd.exe', '/d', '/s', '/c', r'C:\Users\u\AppData\Roaming\npm\agy.cmd', 'acp',
-        '--sandbox']
-    assert acp.agy_argv(r'C:\Program Files\agy\agy.exe') == [r'C:\Program Files\agy\agy.exe', 'acp']
+@posix_only('emulates Windows on a POSIX host; the Windows runner starts the .cmd launcher for real')
+def test_windows_runs_a_cmd_launcher_through_cmd_with_fixed_arguments(tmp_path: Path) -> None:
+    """Under the per-module Windows emulation an agy.cmd runs through cmd.exe with graftling's fixed arguments.
+
+    No public seam shows the command line without starting a Windows job, so this reads it from
+    the launch helper; on Windows the stand-in tests above start agy.cmd through the driver itself.
+    """
+    report = emulated(
+        'os.environ["COMSPEC"] = r"C:\\Windows\\System32\\cmd.exe"\n'
+        'from graftling.antigravity.acp import agy_argv\n'
+        'print(json.dumps({"cmd": agy_argv(r"C:\\npm\\agy.cmd", ["--sandbox"]),\n'
+        '                  "exe": agy_argv(r"C:\\agy\\agy.exe")}))\n',
+        tmp_path,
+    )
+    assert report == {'cmd': ['C:\\Windows\\System32\\cmd.exe', '/d', '/s', '/c', 'C:\\npm\\agy.cmd', 'acp',
+                              '--stdio', '--sandbox'],
+                      'exe': ['C:\\agy\\agy.exe', 'acp', '--stdio']}

@@ -68,8 +68,9 @@ connections:
     api_key_env: OPENROUTER_API_KEY
 ```
 
-`runtime` is required (`claude`, `codex`, `pi`, or `dsh`; `antigravity` is refused because
-it can never run as a child). Optional fields are `home` (the native home directory),
+`runtime` is required (`claude`, `codex`, `pi`, `dsh`, or `antigravity`; an `antigravity`
+connection takes no `home`, `provider`, `base_url` or `api_key_env`, since agy runs with
+its own login). Optional fields are `home` (the native home directory),
 `provider`, `base_url`, `api_key_env` (the name of an environment variable, never a key),
 `pass_env` ([below](#what-a-childs-environment-holds)), `review`
 ([below](#review-connections)), and `models` (when omitted, graftling queries the Runtime

@@ -18,9 +18,9 @@ The numbers in parentheses are the project's Task numbers.
 ### Added
 
 - Google Antigravity is a child Runtime (678): `create` with `"runtime": "antigravity"`
-  runs the official, unmodified `agy acp` (Agent Client Protocol over stdio) with agy's own
-  login, which graftling never reads or forwards. `models` asks `agy acp` itself; a named
-  model runs exactly or fails; agy's permission requests wait for the parent's `reply`
+  runs the official, unmodified `agy acp --stdio` (Agent Client Protocol over stdio) with
+  agy's own login, which graftling never reads or forwards. `models` asks the host's
+  `agy acp` itself; a named model runs exactly or fails; agy's permission requests wait for the parent's `reply`
   (one request at a time) or a connection's reviewer; `send` queues the next turn,
   `resume` and later executions use `session/load`, `interrupt` uses `session/cancel`;
   each member's own `graftling` MCP server carries its channel under the same kernel-PID
@@ -31,8 +31,6 @@ The numbers in parentheses are the project's Task numbers.
   (`PUBLIC_API.md` 1.9). `reasoning_effort` sets agy's `thought_level`. Shown by stand-in
   tests shaped after the probed real `agy acp` 1.5.20; no managed child has run on a real
   `agy acp` yet.
-- `tests/agy_acp_probe/steps.zsh`: minimal probes of a real `agy acp` (capabilities, the
-  MCP channel, models, permissions, cancel, usage and `session/load`).
 
 ### Changed
 

@@ -267,21 +267,24 @@ their outcomes for the next startup, and records the stop in `host.log`.
   includes an `antigravity` child.
 - An `antigravity` connection in `config.yml` that sets `home`, `provider`, `base_url` or
   `api_key_env` is refused at `create` (`invalid-config`): agy runs with its own login and
-  endpoint, which graftling never reads or replaces. `reasoning_effort` is refused
+  endpoint, which graftling never reads or replaces.
+- An `antigravity` `create` whose `reasoning_effort` contradicts the thinking level its
+  `model` id already names (for example `gemini-4-neon-high` with `low`) is refused
   (`invalid-reasoning-effort`).
 
 ## Antigravity as a child (agy acp)
 
 Any host can run managed Antigravity children with `create` and `"runtime": "antigravity"`.
-Each execution starts the official `agy acp` (the Agent Client Protocol on stdio), with its
+Each execution starts the official `agy acp --stdio` (the Agent Client Protocol on stdio), with its
 own process tree and the child's working directory; agy runs its own agent loop and login.
 
 **Status.** Shown by stand-in tests: create, `models`, several turns, `send` and `resume`
 through `session/load`, the child's own MCP channel and its kernel-PID check, permission
 requests answered by the parent or a reviewer, `interrupt`, `retire`, and the Session v5
-archive. The stand-in follows what a real `agy acp` (1.5.20, macOS) showed to the probes in
-`tests/agy_acp_probe/` (a client of its own, not graftling's driver); no graftling-managed
-child has run on a real `agy acp` yet. That real `agy acp`:
+archive. The stand-in follows what a real `agy acp --stdio` (1.5.20, macOS) showed to a
+standalone protocol probe (a client of its own, `tests/agy_acp_probe/steps.zsh`, not
+graftling's driver); no graftling-managed child has run on a real `agy acp` yet. That real
+`agy acp`:
 
 - answered `initialize` with `loadSession: true`, no `mcpCapabilities`, and still ran the
   stdio MCP server given to `session/new` as its own child process, with the variables given
@@ -289,8 +292,8 @@ child has run on a real `agy acp` yet. That real `agy acp`:
 - listed its models in `session/new` with the thinking level in each id, switched with
   `session/set_model`, and offered the level separately as the `thought_level` option;
 - asked `session/request_permission` before a shell command and before an MCP tool call,
-  with the options `allow` and `deny`; with `--sandbox` it ran the command in its sandbox
-  first and then asked again to run it outside (`BypassSandbox`);
+  with the options `allow` and `deny`; with `--sandbox` it asked for the command, ran it in
+  its sandbox, and then asked again to run it outside (`BypassSandbox`);
 - ended a prompt `cancelled` within 0.01 s of `session/cancel`, also with a permission
   request pending, and took the next prompt in the same Session;
 - reported token usage only in the `session/prompt` result, with input and cached reads
@@ -308,8 +311,9 @@ configuration:
 "runtimes": {"antigravity": {"sandbox": true}}
 ```
 
-Optional keys: `executable` (default `agy` on `PATH`), `model` (default model id), `mode`
-(an ACP session mode id: agy 1.5.20 offers `default`, `accept-edits`, `auto` and `plan`),
+Optional keys: `executable` (default `agy` on `PATH`; `models` and `create`'s model check
+ask the same agy), `model` (default model id), `mode` (an ACP session mode id for every
+child of this host: agy 1.5.20 offers `default`, `accept-edits`, `auto` and `plan`),
 `sandbox` (`agy acp --sandbox`) and `add_dirs` (absolute directories, each passed as
 `--add-dir`). Log in with `agy` yourself first; graftling does
 not inspect or manage that login.
@@ -328,9 +332,18 @@ each MCP tool call, including the child's own `subagents` calls. A connection's 
 when set, is asked first and can approve only that one request, never a run outside agy's
 sandbox (`BypassSandbox`), which stays with the parent.
 
-**Limits.** Input sent while a turn runs starts the next turn when this one ends (ACP has
-no input into a running turn). Event times in the archive are graftling's receipt times.
-The archived model is the one graftling selected; agy's updates name none.
+**Limits.**
+
+- Input sent while a turn runs starts the next turn when this one ends (ACP has no input
+  into a running turn).
+- `mode` is a host setting for all its Antigravity children; `create` cannot choose one.
+- A workspace's graftling Antigravity host plugin, if agy loads it in the child, sees the
+  child's member marker and does not act as a host there. Whether agy loads other
+  workspace or user customizations into an `agy acp` child, and what
+  `--include-default-customizations` changes, has not been checked on a real agy;
+  graftling does not pass that flag.
+- Event times in the archive are graftling's receipt times. The archived model is the one
+  graftling selected; agy's updates name none.
 
 
 ## Plugin contract
@@ -412,9 +425,9 @@ CLI on macOS behaved as described below; the 2.0 app and the IDE have not been t
 
 ## Windows
 
-An `antigravity` child on Windows is covered only by tests: a `.cmd` or `.bat` `agy`
-launcher runs through `cmd.exe` with graftling's fixed arguments, and the child's tree is a
-job, as for the other Runtimes.
+An `antigravity` child has not run on Windows. Only its command line is checked, under an
+emulation of Windows on macOS: a `.cmd` or `.bat` `agy` launcher runs through `cmd.exe`
+with graftling's fixed arguments.
 
 The host itself is not tried. The generated hook command is quoted for `cmd.exe`, and the server launches
 like the Claude Code host on Windows (via the venv's base interpreter). Because the host

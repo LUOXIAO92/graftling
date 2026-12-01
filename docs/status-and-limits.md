@@ -31,8 +31,8 @@ The table above does not cover Windows, where Claude and Pi children are refused
 
 **Google Antigravity host: Tests, plus real `agy` CLI sessions on macOS.** Real `agy`
 sessions verified the plugin layout, the tool name, hooks running under the process that
-starts the server, tool calls, Claude children, notice delivery, the refused `antigravity`
-child, and the denied native subagent. Automated tests with stand-in processes cover
+starts the server, tool calls, Claude children, notice delivery and the denied native
+subagent. Automated tests with stand-in processes cover
 generated plugin files, call association via hooks, the refusals (no hook yet, hook
 run outside Antigravity or from a model tool call, Antigravity subagents, managed children
 starting a host, and a second host), `main_notices` and returning notices when a call is
@@ -43,7 +43,7 @@ failure falling back to `main_notices`), the host started with no `ANTIGRAVITY_*
 from `register-agentapi` over its 0600 FIFO handshake and then pushing what waited, the
 handshake's refusals, the Sidecar's install and removal in a temporary Antigravity
 configuration directory, and no regular file holding the CSRF token, plus enforcement
-that `antigravity` is never a child and `ANTIGRAVITY_*` never reaches one, and the
+that `ANTIGRAVITY_*` never reaches a child, and the
 workspace plugin's standard-library registration script registering where graftling
 cannot be imported. Real interactive `agy` CLI sessions on macOS ran the `SessionStart` /
 `PreInvocation` guidance, the standard-sandbox `register_agentapi.py` 0600 FIFO handshake
@@ -52,6 +52,14 @@ file holding the CSRF token; the managed Sidecar's files were checked in a tempo
 configuration directory without starting `agy`.
 The 2.0 desktop app and the IDE share the CLI's plugin contract and have not been tried
 ([Antigravity](install/antigravity.md)).
+
+**Google Antigravity child (`agy acp`): Tests only.** Stand-in tests cover `create`,
+`models`, several turns, `send` and `resume` through `session/load`, the child's own MCP
+channel and its kernel-PID check, permission requests answered by the parent or a reviewer,
+`interrupt`, `retire` and the Session v5 archive, with a stand-in shaped after what a real
+`agy acp` (1.5.20, macOS) answered to standalone protocol probes. No graftling-managed
+Antigravity child has run on a real `agy acp`, from any host
+([Antigravity as a child](install/antigravity.md#antigravity-as-a-child-agy-acp)).
 
 A Pi child has not yet run under a real host parent. Real Pi children have run only with a
 test parent through the Python interface, and `ask_parent` from a real Pi child has not
@@ -64,9 +72,10 @@ changed in 0.2.2 and 0.2.4, after the real shutdown runs.
 
 ## Known limits
 
-- Google Antigravity is host-only: `antigravity` as a child Runtime is refused everywhere,
-  and graftling never starts Antigravity in any mode
-  ([Refusals](install/antigravity.md#refusals)).
+- An Antigravity child is the official `agy acp` with your own agy login, and is shown only
+  by stand-in tests; agy asks the parent (or a reviewer) before every shell command and
+  MCP tool call, the child's own `subagents` calls included
+  ([Antigravity as a child](install/antigravity.md#antigravity-as-a-child-agy-acp)).
 - An Antigravity host serves only the first conversation of its `agy` session. Because
   `agy` passes a native subagent (`invoke_subagent`) the same hook input as a top-level
   conversation—within the same process and with no parent marker—every other conversation
