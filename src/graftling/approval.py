@@ -80,7 +80,18 @@ def approves(request: Mapping[str, Any], response: Mapping[str, Any]) -> bool:
         return False
     if method == "item/permissions/requestApproval" and response.get("permissions") == {}:
         return False
+    if method == "session/request_permission":
+        return _acp_option_kind(request, response).startswith("allow")
     return True
+
+
+def _acp_option_kind(request: Mapping[str, Any], response: Mapping[str, Any]) -> str:
+    """The ``kind`` of the ACP permission option a reply selects; ``""`` when it selects none."""
+    params = request.get("params") if isinstance(request.get("params"), Mapping) else {}
+    for option in params.get("options") or []:
+        if isinstance(option, Mapping) and option.get("optionId") == response.get("optionId"):
+            return str(option.get("kind") or "")
+    return ""
 
 
 def exceeds(request: Mapping[str, Any], response: Mapping[str, Any]) -> str | None:
@@ -102,6 +113,9 @@ def exceeds(request: Mapping[str, Any], response: Mapping[str, Any]) -> str | No
     elif method == "item/permissions/requestApproval":
         if response.get("permissions") != params.get("permissions") or response.get("scope") not in (None, "turn"):
             return "The reply grants other permissions, or for longer, than the request asked."
+    elif method == "session/request_permission":
+        if _acp_option_kind(request, response) != "allow_once":
+            return "The reply approves more than this one request; select the allow_once option or decline."
     elif method == "pi/select":
         options = params.get("options")
         if "value" in response and isinstance(options, list) and response["value"] not in options:

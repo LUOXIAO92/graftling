@@ -78,24 +78,7 @@ CONFIG_DEFAULTS: dict[str, bool] = {
 }
 
 # Runtimes a connection may name, and the keys of each declared entry.
-RUNTIMES = ("claude", "codex", "pi", "dsh")
-# Google Antigravity is a host only (657): never a child Runtime, and nothing turns that on.
-HOST_ONLY_RUNTIME = "antigravity"
-HOST_ONLY_REFUSAL = ("Google Antigravity is supported only as an interactive host (graftling.antigravity); "
-                     "graftling never starts it as a child Runtime, and no setting, variable or option changes that.")
-
-
-def is_host_only_runtime(name: object) -> bool:
-    """Whether ``name`` names Antigravity, in any letter case."""
-    return isinstance(name, str) and name.casefold() == HOST_ONLY_RUNTIME
-
-
-def refuse_host_only_runtime(name: object) -> None:
-    """Refuse Antigravity as a child Runtime with ``unsupported-runtime`` before anything is created or started."""
-    if is_host_only_runtime(name):
-        from graftling.tool import AgentsError
-
-        raise AgentsError("unsupported-runtime", HOST_ONLY_REFUSAL)
+RUNTIMES = ("claude", "codex", "pi", "dsh", "antigravity")
 CONNECTION_FIELDS = frozenset({"runtime", "home", "provider", "base_url", "api_key_env", "models", "review",
                                "pass_env"})
 MODEL_FIELDS      = frozenset({"id", "alias", "provider", "supported_efforts"})
@@ -362,8 +345,6 @@ def _read(root: Path) -> tuple[dict[str, bool], dict[str, dict], dict[str, dict]
                     entry[field] = variables(item, label)
                     continue
                 entry[field] = string(item, label)
-                if field == "runtime" and is_host_only_runtime(entry[field]):
-                    raise fail(item, f"{label}: {HOST_ONLY_REFUSAL}")
                 if field == "runtime" and entry[field] not in RUNTIMES:
                     raise fail(item, f"{label}: expected one of {', '.join(RUNTIMES)}")
                 if field == "home":
@@ -391,8 +372,6 @@ def _read(root: Path) -> tuple[dict[str, bool], dict[str, dict], dict[str, dict]
                                           + ", ".join(sorted(PRESET_FIELDS)))
                 entry[field] = (strings(item, label) if field in ("tools", "disallowed_tools")
                                 else string(item, label))
-                if field == "runtime" and is_host_only_runtime(entry[field]):
-                    raise fail(item, f"{label}: {HOST_ONLY_REFUSAL}")
                 if field == "runtime" and entry[field] not in RUNTIMES:
                     raise fail(item, f"{label}: expected one of {', '.join(RUNTIMES)}")
                 if field == "connection" and entry[field] not in connections:

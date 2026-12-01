@@ -20,15 +20,14 @@ import tempfile
 from typing import Any, Callable, Iterable, Mapping
 
 from graftling.child_env import child_environment, is_credential_name
-from graftling.config import HOST_ONLY_REFUSAL, is_host_only_runtime
 from graftling.links import require_symbolic_links
 
 
-RUNTIMES = ('claude', 'codex', 'pi', 'dsh')
+RUNTIMES = ('claude', 'codex', 'pi', 'dsh', 'antigravity')
 
 # The provider a configured model belongs to when neither the entry nor the
 # connection names one; Pi and DSH catalogs always name their own provider.
-DEFAULT_PROVIDERS = {'claude': 'anthropic', 'codex': 'openai'}
+DEFAULT_PROVIDERS = {'claude': 'anthropic', 'codex': 'openai', 'antigravity': 'antigravity'}
 
 AVAILABLE  = 'Native catalog metadata does not establish account calling permission.'
 CONFIGURED = 'Configured models; the Runtime was not queried and account calling permission is not established.'
@@ -89,10 +88,8 @@ def discover_models(connection: Mapping[str, Any]) -> dict:
     [{'id': 'gpt-5', 'alias': 'gpt-5', 'provider': 'openai', 'supported_efforts': None}]
     """
     runtime = connection.get('runtime')
-    if is_host_only_runtime(runtime):
-        raise ValueError(HOST_ONLY_REFUSAL)
     if runtime not in RUNTIMES:
-        raise ValueError('Choose claude, codex, pi or dsh.')
+        raise ValueError('Choose claude, codex, pi, dsh or antigravity.')
 
     if runtime == 'claude' and connection.get('base_url') and not connection.get('api_key_env'):
         from graftling.claude.settings import GATEWAY_KEY_REQUIRED
@@ -105,7 +102,7 @@ def discover_models(connection: Mapping[str, Any]) -> dict:
         return {'runtime': runtime, 'status': 'available',
                 'models': models, 'groups': _grouped(models), 'message': CONFIGURED}
 
-    query = {'claude': _claude, 'codex': _codex, 'pi': _pi_catalog, 'dsh': _dsh}[runtime]
+    query = {'claude': _claude, 'codex': _codex, 'pi': _pi_catalog, 'dsh': _dsh, 'antigravity': _antigravity}[runtime]
     if runtime == 'dsh':
         # A provider DSH cannot serve on the connection's own key is a configuration error.
         _dsh_route(connection)
@@ -450,6 +447,21 @@ def _dsh_route(connection: Mapping[str, Any]) -> list[dict]:
     except DshError as error:
         raise ValueError(error.message) from None
     return [pi_ai_patch(provider, connection['api_key_env'], connection.get('base_url'))]
+
+
+def _antigravity(connection: Mapping[str, Any], cwd: Path) -> dict:
+    """Ask ``agy acp`` itself (``initialize`` and ``session/new``, no prompt) for this login's models.
+
+    agy keeps its own login; no credential file is read and no fixed catalog is used.
+    """
+    from graftling.antigravity.acp import agy_executable, list_models
+
+    executable = agy_executable()
+    if executable is None:
+        raise ValueError('agy is not installed.')
+    found = list_models(executable, timeout=TIMEOUT)
+    return {'models': [{'id': model['id'], 'alias': model['name'], 'provider': 'antigravity',
+                        'supported_efforts': None} for model in found['models']]}
 
 
 def _dsh(connection: Mapping[str, Any], cwd: Path) -> dict:

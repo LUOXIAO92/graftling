@@ -15,7 +15,8 @@ chosen by its text, so tests and the probe rehearsal script whole turns:
 - anything else is answered ``standin: <text>``.
 
 Sessions are kept in ``<state>/brain/<sessionId>/session.json`` so ``session/load`` in a new
-process replays them. ``<state>/calls.jsonl`` records every started ``agy`` argv and cwd.
+process replays them. ``<state>/calls.jsonl`` records every started ``agy`` argv, cwd and
+environment names; ``<state>/requests.jsonl`` every client request and notification.
 """
 from __future__ import annotations
 
@@ -242,6 +243,8 @@ def described(session: dict) -> dict:
 
 def handle(message: dict) -> None:
     method, params, request_id = message['method'], message.get('params') or {}, message.get('id')
+    with (state / 'requests.jsonl').open('a', encoding='utf-8') as log:
+        log.write(json.dumps({'pid': os.getpid(), 'method': method, 'params': params}) + '\n')
 
     def reply(result=None, error=None) -> None:
         if request_id is not None:

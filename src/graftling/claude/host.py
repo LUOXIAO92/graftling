@@ -20,7 +20,7 @@ from graftling.discovery import handle_request
 from graftling.locks import exclusive
 from graftling.process import process_ancestors, process_executable
 from graftling.calls import on_discard, stop_requested
-from graftling.config import data_root_override, refuse_host_only_runtime
+from graftling.config import data_root_override
 from graftling.mcp import serve, serve_concurrent, respond, tool_documents, result_response, error_response
 from graftling.notices import notice_id, notice_text
 from graftling.shutdown import exit_if_owned_unconfirmed, stop_owned
@@ -281,17 +281,22 @@ def pi_driver(settings: dict, cwd: Path, root: Path):
     return pi_child_driver(settings, cwd, root)
 
 
+def antigravity_driver(settings: dict, cwd: Path, root: Path):
+    """Build the driver of managed ``agy acp`` children in ``cwd``; refuse settings no child could run with."""
+    from graftling.antigravity.driver import antigravity_child_driver
+
+    return antigravity_child_driver(settings, cwd, root)
+
+
 # Runtime name -> driver factory taking that Runtime's ``runtimes`` entry, the
 # host's working directory and its data root.
-RUNTIME_DRIVERS = {'codex': codex_driver, 'dsh': dsh_driver, 'pi': pi_driver}
+RUNTIME_DRIVERS = {'codex': codex_driver, 'dsh': dsh_driver, 'pi': pi_driver, 'antigravity': antigravity_driver}
 
 
 def runtime_drivers(cwd: Path, settings: dict, runtimes: object, root: Path) -> dict:
     """Return the host's own Claude driver plus one driver per ``runtimes`` entry."""
     if not isinstance(runtimes, dict) or not all(isinstance(entry, dict) for entry in runtimes.values()):
         raise AgentsError('invalid-config', 'runtimes must map each Runtime name to its driver settings object.')
-    for name in runtimes:
-        refuse_host_only_runtime(name)
     drivers = {'claude': ClaudeDriver(cwd, settings)}
     for name, entry in runtimes.items():
         if name == 'claude':

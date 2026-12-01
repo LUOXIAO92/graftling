@@ -4,7 +4,7 @@
 
 Graftling lets a main Agent in Claude Code, Codex, Pi, DeepSeek Harness (DSH), or
 Google Antigravity start and control child Agents through a single tool: `subagents`.
-Each child runs on Claude Code, Codex, Pi, or DSH and keeps its own native Session there,
+Each child runs on Claude Code, Codex, Pi, DSH, or Google Antigravity (`agy acp`) and keeps its own native Session there,
 with no project, Task, or Git repository required.
 
 The `graftling` distribution installs the `graftling` Python package along with two
@@ -19,7 +19,7 @@ commands, `subagents` and `subagents-mcp`. It is licensed under the
 | Codex | Yes: headless parent command | Yes | Yes | Yes |
 | Pi | Yes: Pi extension | Yes | Yes, with [its sandbox tools](docs/install/pi.md#what-a-pi-child-needs) | No: its sandbox (`srt`) is alpha there |
 | DSH | Yes: DSH plugin | Yes | Yes | Yes |
-| Google Antigravity | Yes: workspace plugin; real in the `agy` CLI on macOS (the 2.0 app and IDE have not been tried) | Not tried | Never | Never |
+| Google Antigravity | Yes: workspace plugin; real in the `agy` CLI on macOS (the 2.0 app and IDE have not been tried) | Not tried | Yes, as `agy acp`; stand-in tests only so far | Stand-in tests only |
 
 Not every host-and-child pair has been run with real Runtimes.
 [Status and limits](docs/status-and-limits.md) lists which capabilities were observed on a
@@ -76,7 +76,7 @@ attach the host you use:
 | Codex | [codex.md](docs/install/codex.md) | Run `"$AGENTS_PYTHON" -m graftling.codex.host` as a headless parent (no plugin) |
 | Pi | [pi.md](docs/install/pi.md) | Run `pi install` on the installation's `graftling/pi` directory, or pass `-e` for one run |
 | DSH | [dsh.md](docs/install/dsh.md) | Run `dsh plugin add` on the installation's `graftling/dsh` directory, or pass `--patch` for one run |
-| Google Antigravity | [antigravity.md](docs/install/antigravity.md) | Run `"$AGENTS_PYTHON" -m graftling.antigravity.host configuration --write` to generate a workspace plugin (host only) |
+| Google Antigravity | [antigravity.md](docs/install/antigravity.md) | Run `"$AGENTS_PYTHON" -m graftling.antigravity.host configuration --write` to generate a workspace plugin; children run `agy acp` |
 
 On Windows, read [Windows](docs/windows.md) first.
 
@@ -147,8 +147,10 @@ environment filtering, presets, Session archiving, and reviewers.
 
 ## Core limits
 
-- Google Antigravity is host-only; `antigravity` as a child Runtime is refused
-  everywhere.
+- An `antigravity` child runs the official `agy acp` with your own agy login; graftling
+  never touches that login. It is shown by stand-in tests; see the
+  [Antigravity guide](docs/install/antigravity.md#antigravity-as-a-child-agy-acp) for what
+  a real `agy acp` has shown.
 - An Antigravity host serves only the first conversation of its `agy` session; native
   subagents and later conversations are denied.
 - An Antigravity host wakes its idle conversation with notices through Antigravity's

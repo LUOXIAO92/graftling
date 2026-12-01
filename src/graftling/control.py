@@ -65,7 +65,7 @@ from typing import Any, Callable, Iterator, Mapping, Protocol
 
 from graftling.approval import DECISION_METHOD, check_reply
 from graftling.calls import pause
-from graftling.config import CONFIG_FILE, read_config, read_connections, refuse_host_only_runtime
+from graftling.config import CONFIG_FILE, read_config, read_connections
 from graftling.durable import read_published, replace_durably
 from graftling.locks import exclusive, ignore_in_git
 from graftling.notices import needs_parent, notice_id
@@ -767,9 +767,6 @@ class AgentControl:
         # How long a send refused at a turn end waits for that end (546).
         self.input_closed_wait_seconds = INPUT_CLOSED_WAIT_SECONDS
         self.root    = Path(root)
-        # No driver may run Antigravity as a child, whoever registers it (657).
-        for name in drivers:
-            refuse_host_only_runtime(name)
         self.drivers = dict(drivers)
         self._held   = threading.local()
         # Reconciled ends this thread claimed, delivered once its last record lock is released.
@@ -894,7 +891,6 @@ class AgentControl:
             except ValueError:
                 raise AgentsError("invalid-input", "request.extra_fields: expected an object keyed by "
                                                    "nonempty namespace names with JSON values") from None
-        refuse_host_only_runtime(runtime)
         driver = self.drivers.get(runtime)
         if driver is None:
             raise AgentsError("unsupported-runtime", f"No driver is available for Runtime {runtime!r}.")
@@ -1094,7 +1090,6 @@ class AgentControl:
             [{"provider", "models": [{"id", "alias", "supported_efforts",
             "resolved_model"?}]}]}]}``.
         """
-        refuse_host_only_runtime(runtime)
         if runtime not in self.drivers:
             raise AgentsError("unsupported-runtime", f"No driver is available for Runtime {runtime!r}.")
         self._require_root_control(binding.caller)

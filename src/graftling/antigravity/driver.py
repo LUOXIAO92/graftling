@@ -1,0 +1,194 @@
+"""The ``antigravity`` child Runtime driver: managed ``agy acp`` members under AgentControl."""
+from __future__ import annotations
+
+from copy import deepcopy
+from pathlib import Path
+import threading
+from typing import Any, Mapping
+
+from graftling import AgentsError, Caller, Run
+from graftling.control import within_workspace
+from graftling.process_tree import tree_facts
+from graftling.runtime import RuntimeAdapterError
+from .acp import RPC_SECONDS, RUNTIME, AntigravityExecution, agy_executable
+
+# The keys of a host's ``runtimes.antigravity`` entry.
+SETTINGS = frozenset({'executable', 'model', 'mode', 'sandbox', 'add_dirs'})
+# What a config.yml connection may set for this Runtime; agy keeps its own login and endpoint.
+REFUSED_CONNECTION_FIELDS = ('home', 'provider', 'base_url', 'api_key_env')
+
+
+def antigravity_child_driver(settings: Mapping[str, Any], cwd: Path, root: Path | None = None) -> 'AntigravityDriver':
+    """Build the driver from a host's ``runtimes.antigravity`` entry; refuse settings no child could run with.
+
+    ``executable`` (default ``agy`` on PATH), ``model`` (a default model id agy offers),
+    ``mode`` (an ACP session mode id), ``sandbox`` (boolean: ``agy acp --sandbox``) and
+    ``add_dirs`` (absolute directories: ``--add-dir``).
+    """
+    if not isinstance(settings, Mapping):
+        raise AgentsError('invalid-config', 'runtimes.antigravity must be an object.')
+    unknown = sorted(set(settings) - SETTINGS)
+    if unknown:
+        raise AgentsError('invalid-config', f'runtimes.antigravity: unknown keys {unknown}; '
+                                            f'allowed: {sorted(SETTINGS)}.')
+    for field in ('executable', 'model', 'mode'):
+        if field in settings and (not isinstance(settings[field], str) or not settings[field]):
+            raise AgentsError('invalid-config', f'runtimes.antigravity.{field} must be a non-empty string.')
+    if 'sandbox' in settings and not isinstance(settings['sandbox'], bool):
+        raise AgentsError('invalid-config', 'runtimes.antigravity.sandbox must be true or false.')
+    add_dirs = settings.get('add_dirs', [])
+    if not isinstance(add_dirs, list) or not all(isinstance(item, str) and Path(item).is_absolute()
+                                                 for item in add_dirs):
+        raise AgentsError('invalid-config', 'runtimes.antigravity.add_dirs must list absolute directories.')
+    executable = agy_executable(settings.get('executable'))
+    if executable is None:
+        raise AgentsError('runtime-unavailable', 'agy was not found: install the Antigravity CLI or set '
+                                                 'runtimes.antigravity.executable.')
+    arguments = [*(['--sandbox'] if settings.get('sandbox') else []),
+                 *[part for item in add_dirs for part in ('--add-dir', item)]]
+    request = {'executable': executable, 'worktree_path': str(Path(cwd).resolve()), 'arguments': arguments}
+    for field in ('model', 'mode'):
+        if field in settings:
+            request[field] = settings[field]
+    return AntigravityDriver(request)
+
+
+class AntigravityDriver:
+    """Run managed ``agy acp`` children; one owned execution per Run."""
+
+    supports_review = True
+
+    def __init__(self, request: Mapping[str, Any]) -> None:
+        self.request = deepcopy(dict(request))
+        self.turns: dict[str, AntigravityExecution] = {}
+        self.lock = threading.Lock()
+
+    def prepare(self, runtime: str, caller: Caller, *, selection: Mapping[str, Any] | None = None,
+                workspace: Path | None = None) -> dict:
+        """Return the launch request: the host's, narrowed by ``workspace`` and the create's selection."""
+        if runtime != RUNTIME:
+            raise AgentsError('unsupported-runtime', 'AntigravityDriver only runs antigravity.')
+        request = deepcopy(self.request)
+        if selection is not None:
+            connection = selection.get('settings') or {}
+            given = [field for field in REFUSED_CONNECTION_FIELDS if connection.get(field)]
+            if given:
+                raise AgentsError('invalid-config', f"An antigravity connection takes no {', '.join(given)}: agy "
+                                                    'runs with its own login and endpoint, which graftling never '
+                                                    'reads or replaces.')
+            if selection.get('reasoning_effort') is not None:
+                raise AgentsError('invalid-reasoning-effort', 'agy acp offers no reasoning effort setting; '
+                                                              'choose a model instead.')
+            if selection.get('model') is not None:
+                request['model'] = selection['model']
+            if selection.get('review') is not None:
+                request['review'] = deepcopy(dict(selection['review']))
+        if workspace is not None:
+            request['worktree_path'] = str(within_workspace(workspace, self.request['worktree_path']))
+        return {'adapter_request': request, 'evidence': {}, 'cwd': request['worktree_path']}
+
+    def require_available(self, connection: Mapping[str, Any]) -> None:
+        """Refuse when agy is not installed; its login is agy's own and shows at start."""
+        if agy_executable(self.request.get('executable')) is None:
+            raise AgentsError('runtime-unavailable', 'Runtime \'antigravity\' is not installed on this machine: '
+                                                     'no agy executable was found.')
+
+    def start(self, run: Run) -> None:
+        """Return once agy bound its native Session, keeping ownership until agy has ended."""
+        ready = threading.Event()
+        failure: list[BaseException] = []
+
+        def framed(notice: Mapping[str, Any]) -> str:
+            return f"[subagents · {notice['agent']} → {run.agent}]\n{notice['body']}"
+
+        def created(session: str, pid: int) -> None:
+            run.events.session(session)
+            run.events.process(runtime_pid=pid, **tree_facts(pid))
+            if turn.model and turn.model != turn.request.get('model'):
+                run.events.process(resolved_model=turn.model)
+            ready.set()
+
+        notice = run.settings.get('completion_message')
+        prompt = framed(notice) if notice else run.message
+        request = dict(run.settings['adapter_request'])
+        if run.settings.get('pass_env'):
+            request['pass_env'] = run.settings['pass_env']
+        turn = AntigravityExecution(request, prompt, run.directory, created, run.session)
+        run.events.process(tool_marker=turn.member_marker)
+        turn.archive = run.archive
+        turn.extra_fields = run.extra_fields
+        turn.agent_call = run.call
+        turn.parent_notice = run.events.request
+        turn.record_process = lambda pid, outcome=None: (
+            run.events.process(runtime_pid=pid, **tree_facts(pid)) if outcome is None
+            else run.events.process(runtime_exit=outcome))
+
+        def review_record(tool: str, request_id: str | None, decision: dict) -> None:
+            from graftling.review import record_decision
+
+            record_decision(run.directory, RUNTIME, tool, request_id, decision)
+
+        turn.review_record = review_record
+
+        def receive(event: dict) -> bool | str:
+            if event['parent'] != run.agent or not event['session']:
+                return False
+            turn.accepted.wait(RPC_SECONDS)
+            return turn.send_notice(framed(event), event) or run.events.continue_from_child(event, run.archive)
+
+        run.events.receive_children(receive)
+        with self.lock:
+            self.turns[run.execution] = turn
+
+        def own() -> None:
+            try:
+                result = turn.run()
+                for dropped in turn.take_unseen():
+                    run.events.return_notice(dropped)
+                run.events.finished(result['outcome'], last_message=result.get('last_agent_message'))
+            except Exception as error:  # noqa: BLE001 - reported as the execution's end
+                failure.append(error)
+                for dropped in turn.take_unseen():
+                    run.events.return_notice(dropped)
+                run.events.finished('failed', error={'code': getattr(error, 'code', 'RUNTIME_WORKER_FAILED'),
+                                                     'message': getattr(error, 'message', None) or str(error)},
+                                    terminal_confirmed=getattr(error, 'terminal_confirmed', False))
+            finally:
+                with self.lock:
+                    self.turns.pop(run.execution, None)
+                turn.accepted.set()
+                ready.set()
+
+        threading.Thread(target=own, name=f'antigravity-{run.agent}', daemon=False).start()
+        ready.wait()
+        if failure and turn.session is None:
+            error = failure[0]
+            raise AgentsError(getattr(error, 'code', 'RUNTIME_WORKER_FAILED'),
+                              getattr(error, 'message', None) or str(error))
+
+    def _turn(self, run: Run) -> AntigravityExecution:
+        with self.lock:
+            turn = self.turns.get(run.execution)
+        if turn is None:
+            raise AgentsError('not-owned', 'This host does not own the antigravity execution.')
+        return turn
+
+    def deliver(self, run: Run, message: str) -> None:
+        try:
+            self._turn(run).deliver(message)
+        except RuntimeAdapterError as error:
+            raise AgentsError(error.code, error.message) from None
+
+    def interrupt(self, run: Run) -> bool:
+        return self._turn(run).terminate()
+
+    def requests(self, run: Run) -> list[dict]:
+        with self.lock:
+            turn = self.turns.get(run.execution)
+        return [] if turn is None else turn.requests()
+
+    def reply(self, run: Run, request: Mapping[str, Any], response: Mapping[str, Any]) -> dict:
+        try:
+            return self._turn(run).reply(request.get('request_token'), response)
+        except RuntimeAdapterError as error:
+            raise AgentsError(error.code, error.message) from None

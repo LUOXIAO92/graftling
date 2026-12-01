@@ -35,7 +35,7 @@ import time
 import yaml
 
 from graftling import AgentControl, AgentsError, Caller, bind
-from graftling.config import data_root_override, default_data_root, refuse_host_only_runtime
+from graftling.config import data_root_override, default_data_root
 from graftling.notices import notice_id
 from graftling.runtime import RuntimeAdapterError
 from graftling.shutdown import exit_if_owned_unconfirmed, stop_owned
@@ -80,8 +80,15 @@ def _pi(settings: dict, cwd: Path, root: Path) -> object:
     return pi_child_driver(settings, cwd, root)
 
 
+def _antigravity(settings: dict, cwd: Path, root: Path) -> object:
+    """Check the agy settings at start, then drive managed ``agy acp`` children in ``cwd``."""
+    from graftling.antigravity.driver import antigravity_child_driver
+
+    return antigravity_child_driver(settings, cwd, root)
+
+
 # Runtimes this host can run as children besides Codex.
-RUNTIMES = {'claude': _claude, 'dsh': _dsh, 'pi': _pi}
+RUNTIMES = {'claude': _claude, 'dsh': _dsh, 'pi': _pi, 'antigravity': _antigravity}
 
 
 def runtime_drivers(settings: dict, root: Path) -> dict:
@@ -89,8 +96,6 @@ def runtime_drivers(settings: dict, root: Path) -> dict:
     entries = settings.pop('runtimes', {})
     if not isinstance(entries, dict) or any(not isinstance(value, dict) for value in entries.values()):
         raise AgentsError('invalid-config', 'runtimes maps a Runtime name to its settings object.')
-    for name in entries:
-        refuse_host_only_runtime(name)
     if 'codex' in entries:
         raise AgentsError('invalid-config', 'Codex children use the host settings, not a runtimes entry.')
     unsupported = sorted(set(entries) - set(RUNTIMES))

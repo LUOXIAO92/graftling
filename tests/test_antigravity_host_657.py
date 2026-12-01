@@ -22,7 +22,7 @@ import uuid
 
 import pytest
 
-from graftling import CODEX_SHELL_EXCLUDE, AgentControl, AgentsError, Caller, bind, child_environment, discover_models
+from graftling import CODEX_SHELL_EXCLUDE, AgentsError, child_environment
 from graftling.antigravity import AntigravityCalls, tool_target
 from graftling.antigravity.host import GUIDE, StandaloneCalls, guided_command
 from graftling.antigravity.plugin import shell_command
@@ -31,7 +31,6 @@ from posix_only import require_posix
 
 SOURCE = Path(__file__).resolve().parents[1] / 'src'
 STANDIN = Path(__file__).with_name('antigravity_standin.py')
-HOST_ONLY = 'supported only as an interactive host'
 
 
 def environment(**extra: str) -> dict[str, str]:
@@ -517,73 +516,49 @@ def test_wait_takes_the_end_and_it_is_not_queued_again(tmp_path: Path) -> None:
     assert 'main_notices' not in associated(calls, session, {'action': 'discover'})
 
 
-# ---------------------------------------------------------------- Antigravity is never a child
+# ---------------------------------------------------------------- Antigravity as a child (678 lifts 657's refusal)
 
 
-class Untouched:
-    """A driver that must never prepare or start anything."""
-
-    def prepare(self, *arguments, **options):
-        raise AssertionError('driver.prepare was used')
-
-    def start(self, run) -> None:
-        raise AssertionError('driver.start was used')
-
-
-@pytest.mark.parametrize('runtime', ['antigravity', 'Antigravity'])
-def test_create_and_models_refuse_antigravity_before_anything_starts(tmp_path: Path, runtime: str) -> None:
-    root = tmp_path / 'data'
-    control = AgentControl(root, {'claude': Untouched()})
-    call = bind(control, Caller('test', None, str(uuid.uuid4())))
-    for request in ({'action': 'create', 'runtime': runtime, 'instruction': 'work'},
-                    {'action': 'models', 'runtime': runtime}):
-        result = call(request)
-        assert result.failed and result.document['error']['code'] == 'unsupported-runtime'
-        assert HOST_ONLY in result.document['error']['message']
-    assert not root.exists() or not any(root.rglob('*'))
-
-
-def test_no_driver_may_be_registered_for_antigravity(tmp_path: Path) -> None:
-    with pytest.raises(AgentsError) as refused:
-        AgentControl(tmp_path, {'antigravity': Untouched()})
-    assert refused.value.code == 'unsupported-runtime' and HOST_ONLY in refused.value.message
+def fake_agy(tmp_path: Path) -> str:
+    """A file standing for agy; these checks only build drivers, nothing is started."""
+    path = tmp_path / 'agy'
+    path.write_text('#!/bin/sh\nexit 1\n', encoding='utf-8')
+    path.chmod(0o755)
+    return str(path)
 
 
 @pytest.mark.parametrize('text', [
     'connections:\n  ag:\n    runtime: antigravity\n',
     'presets:\n  ag:\n    runtime: antigravity\n',
 ])
-def test_connections_and_presets_naming_antigravity_are_invalid(tmp_path: Path, text: str) -> None:
+def test_connections_and_presets_may_name_antigravity(tmp_path: Path, text: str) -> None:
     root = tmp_path / 'data'
     root.mkdir()
     (root / 'config.yml').write_text(text, encoding='utf-8')
-    control = AgentControl(root, {'claude': Untouched()})
-    result = bind(control, Caller('test', None, str(uuid.uuid4())))(
-        {'action': 'create', 'runtime': 'claude', 'instruction': 'work'})
-    assert result.failed and result.document['error']['code'] == 'invalid-config'
-    assert HOST_ONLY in result.document['error']['message']
-    with pytest.raises(AgentsError) as refused:
-        control.require_connections()
-    assert refused.value.code == 'invalid-config'
+    from graftling.config import read_connections
+
+    declared = read_connections(root)
+    assert [entry['runtime'] for entry in [*declared['connections'].values(), *declared['presets'].values()]] == [
+        'antigravity']
 
 
-def test_every_hosts_child_runtimes_refuse_antigravity(tmp_path: Path) -> None:
+def test_every_hosts_child_runtimes_accept_antigravity(tmp_path: Path) -> None:
+    from graftling.antigravity.driver import AntigravityDriver
     from graftling.claude.host import runtime_drivers as claude_runtimes
     from graftling.codex.host import runtime_drivers as codex_runtimes
     from graftling.dsh.host import read_configuration as dsh_configuration
     from graftling.pi.host import read_configuration as pi_configuration
 
-    for build in (lambda: claude_runtimes(tmp_path, {}, {'antigravity': {}}, tmp_path),
-                  lambda: codex_runtimes({'runtimes': {'antigravity': {}}}, tmp_path),
-                  lambda: StandaloneCalls(tmp_path / 'data', tmp_path, {}, {'antigravity': {}})):
-        with pytest.raises(AgentsError) as refused:
-            build()
-        assert refused.value.code == 'unsupported-runtime' and HOST_ONLY in refused.value.message
+    entry = {'executable': fake_agy(tmp_path)}
+    built = claude_runtimes(tmp_path, {}, {'antigravity': entry}, tmp_path)
+    assert isinstance(built['antigravity'], AntigravityDriver)
+    built = codex_runtimes({'runtimes': {'antigravity': entry}, 'adapter_request': {'worktree_path': str(tmp_path)}},
+                           tmp_path)
+    assert isinstance(built['antigravity'], AntigravityDriver)
+    calls = StandaloneCalls(tmp_path / 'data', tmp_path, {}, {'antigravity': entry})
+    assert isinstance(calls.control.drivers['antigravity'], AntigravityDriver)
     for read in (dsh_configuration, pi_configuration):
-        with pytest.raises(ValueError, match=HOST_ONLY):
-            read({'root': str(tmp_path), 'antigravity': {}})
-    with pytest.raises(ValueError, match=HOST_ONLY):
-        discover_models({'runtime': 'antigravity'})
+        assert read({'root': str(tmp_path), 'antigravity': entry})[1]['antigravity'] == entry
 
 
 # ---------------------------------------------------------------- environment

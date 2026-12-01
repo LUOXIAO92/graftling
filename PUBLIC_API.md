@@ -619,8 +619,8 @@ with its own `__all__`:
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
-| `graftling.antigravity` | `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (0.13.0, 670; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir`, `executable_problem`, `temporary_directories`, `registration_command`, `registration_interpreter`, `registration_script`, `remove_registration_script` (0.13.0, 674; 1.8) |
-| `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `import_native`, `import_sqlite`, `verify_sqlite` |
+| `graftling.antigravity` | `AntigravityDriver`, `antigravity_child_driver` (unreleased, 678; 1.9); `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (0.13.0, 670; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir`, `executable_problem`, `temporary_directories`, `registration_command`, `registration_interpreter`, `registration_script`, `remove_registration_script` (0.13.0, 674; 1.8) |
+| `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `AcpArchive` (unreleased, 678; 1.9), `import_native`, `import_sqlite`, `verify_sqlite` |
 
 Session reading (since 466), the parts of `session_read` (1.2) for a host or a
 consumer that authorizes by itself: `find_session(root, reference)` opens the
@@ -1177,8 +1177,8 @@ the host's calls, a DSH child's turn, its stop, and the service ending within
 
 ### 1.8 Google Antigravity host (0.12.0, 657)
 
-Google Antigravity (the `agy` CLI, the 2.0 desktop app and the IDE) is a host only:
-graftling never starts it, as a child or otherwise (section 2). This host is shown by
+Google Antigravity (the `agy` CLI, the 2.0 desktop app and the IDE) is a host here; as a
+child Runtime graftling starts only `agy acp` (1.9), never the host's own `agy`. This host is shown by
 stand-in tests and by real interactive `agy` CLI sessions on macOS (659); the 2.0
 desktop app and the IDE have not been tried (`docs/install/antigravity.md` lists the
 documented facts and what the agy CLI sessions showed).
@@ -1466,6 +1466,71 @@ module when the plugin has no script; none on Windows.
 entries are removed with the channel file, the push is closed, then `stop_owned` and `exit_if_owned_unconfirmed` within 10 seconds,
 the ends kept `held`, and the lines in `host.log`.
 
+### 1.9 Google Antigravity as a child Runtime: `agy acp` (unreleased, 678)
+
+`antigravity` children run the official, unmodified `agy acp`: the Agent Client Protocol
+(newline-delimited JSON-RPC 2.0) on the child's stdin and stdout. graftling starts one
+`agy acp` process per execution, in its own process tree (a POSIX process group, a Windows
+job), with the working directory as `cwd`. It never reads, copies or forwards agy's login or
+any credential, and it serves no model endpoint: agy runs its own agent loop with its own
+login. The behaviour below is shown by stand-in tests (`tests/agy_acp_standin.py`); which
+protocol facts were also seen on a real `agy acp` is recorded in
+`docs/install/antigravity.md`.
+
+**Host settings.** `runtimes.antigravity` (Claude Code, Codex and Antigravity hosts) or the
+`antigravity` key (Pi and DSH host configurations) is an object with the optional keys
+`executable` (default `agy` on `PATH`; on Windows a `.cmd`/`.bat` launcher runs through
+`cmd.exe /d /s /c` with graftling's fixed arguments only), `model` (the default model id),
+`mode` (an ACP session mode id, applied with `session/set_mode`), `sandbox` (boolean: adds
+`--sandbox`) and `add_dirs` (absolute directories, each `--add-dir`). Another key, a wrong
+type, or a missing `agy` refuses the host's start (`invalid-config`, `runtime-unavailable`).
+
+**Lifecycle.** `initialize` (graftling offers no file system and no terminal: agy uses its
+own tools, and any other client method agy calls is answered `-32601`), then `session/new`
+with `cwd` and `mcpServers`, or for a later execution of the same Agent (`send` in standby,
+`resume`) `session/load` of the retained Session, which needs `agentCapabilities.loadSession`
+(else `RUNTIME_SESSION_NOT_RESUMABLE`). Updates agy replays for `session/load` are not
+collected again. Each turn is one `session/prompt`; `send` while a turn runs queues the
+message as the next `session/prompt` of the same Session, as ACP has no input into a running
+turn. `interrupt` sends `session/cancel`, answers every pending permission `cancelled` and
+keeps ownership until agy ends the turn; after 30 s without that end the process tree is
+stopped and the end is unconfirmed. The execution ends by closing agy's input and reaping its
+process tree.
+
+**The child's channel.** `session/new` and `session/load` carry one stdio MCP server, named
+`graftling`: `sys.executable -I -m graftling.mcp` with `GRAFTLING_CONNECTION` (this member's
+own channel), `GRAFTLING_NATIVE_RUNTIME=antigravity` and the member run marker. The channel
+accepts a call only from a process in the started `agy acp` tree, by the same kernel-PID
+check as every other Runtime (POSIX: a descendant; Windows: in its job).
+
+**Environment.** The child environment rule of 3.1 (so no `ANTIGRAVITY_*` variable), without
+any inherited `GRAFTLING_CONNECTION`, `GRAPHTRAJ_CLI_CONNECTION` or `AGENTS_CONNECTION`, plus
+`GRAFTLING_MEMBER_RUN`: a graftling Antigravity host plugin a workspace loads into the child
+sees it and does not act as a host there (1.8).
+
+**Models.** `models` and `create`'s model check ask a fresh `agy acp` (`initialize` and
+`session/new` in an empty temporary directory, no prompt) for the models of this login
+(`models.availableModels`, else a `configOptions` entry of category `model`); provider
+`antigravity`, `supported_efforts` `null`. A `create` `model` (or the host's default `model`)
+is switched to with `session/set_model`, else `session/set_config_option`; a model agy does
+not offer fails the run with `RUNTIME_MODEL_UNAVAILABLE`, never another model. Without one the
+child runs agy's current model, which `status` shows as `resolved_model`. `reasoning_effort`
+is refused with `invalid-reasoning-effort`. A `config.yml` connection for `antigravity` may set
+`models`, `review` and `pass_env`; `home`, `provider`, `base_url` or `api_key_env` is refused
+at `create` with `invalid-config`.
+
+**Session v5.** With archiving on, `AcpArchive` writes the Session (`native.runtime`
+`antigravity`) one turn at a time: `turn/start`; the prompt as `user/message`; agy's thought
+and message chunks as `assistant/message` reasoning and text blocks, source
+`{"kind": "model", "provider": "antigravity", "model": <the model the turn ran on>}`; each
+`tool_call` as `tool/call` (name: its title, arguments: its `rawInput`) and its final
+`tool_call_update` as `tool/result`; `turn/end` (`stop`, agy's other stop reasons, `aborted`
+for a cancelled turn, `error`). The `session/prompt` result's `usage`, when agy reports one,
+becomes the turn's last assistant message `usage`: `inputTokens` (agy's input less its cached
+reads), `cacheReadTokens`, `outputTokens`, and `cacheWriteTokens`, `reasoningTokens`
+(`thoughtTokens`), `totalTokens` when given; agy's own figures stay in `native.record`. Event
+times are receipt times (`missing` says so).
+
 ## 2. Creating a child: Runtime, preset, model, reasoning effort
 
 `create` takes `runtime` (required), `instruction` (required), optional
@@ -1479,14 +1544,10 @@ replaced by another one.
 
 1. `runtime` must have a driver in this host, else `unsupported-runtime`.
    `runtime` is always given, also with a preset.
-   **Antigravity is never a child (657).** `antigravity`, in any letter case, is
-   refused with `unsupported-runtime` before anything is selected, created or started,
-   in `create` and `models`; `AgentControl` refuses a driver registered under it
-   (`unsupported-runtime`); a `config.yml` connection or preset naming it is
-   `invalid-config`; the Claude Code, Codex and Antigravity hosts refuse it in
-   `runtimes` with `unsupported-runtime`, and the Pi and DSH host configurations refuse
-   it as a key; `discover_models` raises `ValueError`. Each message says Antigravity is
-   supported only as an interactive host. No variable, option or setting changes this.
+   `antigravity` is a child Runtime like the others (unreleased, 678; 1.9): a host has its
+   driver when its `runtimes` (Claude Code, Codex, Antigravity hosts) or its configuration
+   key `antigravity` (Pi, DSH hosts) names it, and `config.yml` connections and presets may
+   name it. Runtime names are exact: `Antigravity` names no driver.
 2. `preset` must be declared, else `invalid-preset`. Its Runtime (its own
    `runtime`, or its connection's) must equal `runtime`, else
    `invalid-preset`.
@@ -1835,7 +1896,7 @@ backfill_history: false             # boolean, default false
 pass_env: [GH_TOKEN]                # optional: the same for a child with no connection (3.1)
 connections:                        # optional
   work-claude:                      # name: any non-empty string
-    runtime: claude                 # required: claude, codex, pi or dsh (never antigravity, section 2)
+    runtime: claude                 # required: claude, codex, pi, dsh or antigravity (1.9)
     home: /abs/native/home          # optional native home (absolute; ~ expanded)
     provider: anthropic             # optional native provider
     base_url: https://host/v1       # optional, http(s) without credentials, query or fragment
@@ -2536,6 +2597,7 @@ for the direct parent as above.
 | Codex | `approvals_reviewer`, default `auto_review` (Codex's own reviewer decides) | Sets `approvals_reviewer = "auto_review"` when the settings name no reviewer, and `features.exec_permission_approvals = true`. `approval_policy`, sandbox, permissions and network stay as supplied. With a connection's `review` (section 6): `approvals_reviewer = "user"`, so Codex hands each approval to the review plugin; `approval_policy = "never"` is refused with `invalid-config`, and a Session Codex reports as `never` ends `failed`, because no request would reach the reviewer |
 | Pi | Pi has no approval of its own; extension dialogs (`extension_ui_request`) are the requests | None. With a connection's `review` (section 6): the agents extension's `tool_call` hook, enabled by the owner for that execution; a reviewed Pi with no agents connection is refused with `ROLE_CONFIG_UNSUPPORTED` |
 | DSH | The `permission` profile patch, approval `ask`, for the chosen sandbox mode | The `sandbox-policy` and `permission` patches; `dsh/approval-request` is the request. With a connection's `review` (section 6): also the `agents-review` plugin row |
+| Antigravity (`agy acp`) | agy's own permission requests (`session/request_permission`); `--sandbox` when the host's `runtimes.antigravity.sandbox` is true | None. Each request is held for the parent (method `session/request_permission`, agy's `params` unchanged); a reply is `{"optionId": <an offered allow_once or reject option>}` or `{"outcome": "cancelled"}`; `allow_always` is refused with `authority-denied`. With a connection's `review` (section 6): the reviewer is asked first; `allow` selects agy's `allow_once` option, any other decision holds the request for the parent with `params.review` added |
 
 **Claude's reported permission mode (578).** Claude Code reports the mode it
 actually runs under in its system init (`permissionMode`), after the

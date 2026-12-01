@@ -26,7 +26,7 @@ DEFAULT_COUNT = 5
 SEARCH_HITS = 20
 # Characters kept on each side of a search match.
 SNIPPET_CHARACTERS = 80
-RUNTIMES = ('codex', 'claude', 'pi', 'dsh')
+RUNTIMES = ('codex', 'claude', 'pi', 'dsh', 'antigravity')
 MESSAGES = frozenset({'user/message', 'assistant/message', 'system/message', 'developer/message'})
 OMITTED = {
     'text': "Tool calls, tool results, reasoning and attached records are omitted; "

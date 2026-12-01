@@ -29,7 +29,7 @@ import time
 from typing import Any, Callable, Mapping, TextIO
 
 from graftling import AgentControl, AgentsError, AgentsResult, Caller, bind
-from graftling.config import HOST_ONLY_REFUSAL, default_data_root, is_host_only_runtime
+from graftling.config import default_data_root
 from graftling.connection import agents_connection
 from graftling.notices import notice_id
 from graftling.process import process_ancestors, process_arguments, process_executable
@@ -39,7 +39,7 @@ from .driver import PiDriver, require_platform
 from .execution import _validate, child_path
 
 # Top-level host configuration keys; each Runtime key holds that driver's settings.
-CONFIG_KEYS = frozenset({'root', 'pi', 'claude', 'codex', 'dsh'})
+CONFIG_KEYS = frozenset({'root', 'pi', 'claude', 'codex', 'dsh', 'antigravity'})
 # Generic Pi request fields a configuration may set (worktree_path is always cwd).
 PI_TEXT = frozenset({'executable', 'provider', 'model', 'agent_dir', 'instructions', 'sandbox_python',
                      'sandbox_path', 'provider_domain', 'base_url', 'provider_api', 'api_key_env',
@@ -118,8 +118,6 @@ def read_configuration(document: object) -> tuple[Path, dict]:
     if 'adapter_request' in document:
         raise ValueError('adapter_request is no longer accepted: the Pi host builds the child request '
                          'itself. Put Pi overrides under "pi" (PUBLIC_API.md 1.6).')
-    if any(is_host_only_runtime(key) for key in document):
-        raise ValueError(HOST_ONLY_REFUSAL)
     unknown = set(document) - CONFIG_KEYS
     if unknown:
         raise ValueError(f'Unknown Pi host configuration keys: {sorted(unknown)}; allowed: {sorted(CONFIG_KEYS)}.')
@@ -128,6 +126,7 @@ def read_configuration(document: object) -> tuple[Path, dict]:
         raise ValueError('The Pi host configuration needs an absolute data root "root".')
     settings = {key: document.get(key, {}) for key in ('pi', 'claude', 'dsh')}
     settings['codex'] = document.get('codex')
+    settings['antigravity'] = document.get('antigravity')
     for key, value in settings.items():
         if value is not None and not isinstance(value, dict):
             raise ValueError(f'"{key}" must be an object of {key} settings.')
@@ -284,12 +283,17 @@ def runtime_drivers(cwd: Path, request: Mapping[str, Any], settings: Mapping[str
     from graftling.codex.driver import CodexDriver
     from graftling.dsh.driver import DshDriver
 
-    return {
+    drivers = {
         'pi': PiDriver(dict(request)),
         'claude': ClaudeDriver(cwd, {'worktree_access': 'read', **settings.get('claude', {})}),
         'codex': CodexDriver(settings.get('codex')),
         'dsh': DshDriver(cwd, {'sandbox': 'read-only', **settings.get('dsh', {})}),
     }
+    if settings.get('antigravity') is not None:
+        from graftling.antigravity.driver import antigravity_child_driver
+
+        drivers['antigravity'] = antigravity_child_driver(settings['antigravity'], cwd)
+    return drivers
 
 
 class Notices:

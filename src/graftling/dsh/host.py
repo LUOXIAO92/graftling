@@ -26,7 +26,7 @@ import time
 from typing import Any, Callable, Mapping, TextIO
 
 from graftling import AgentControl, AgentsError, AgentsResult, Caller, bind
-from graftling.config import HOST_ONLY_REFUSAL, default_data_root, is_host_only_runtime
+from graftling.config import default_data_root
 from graftling.connection import agents_connection
 from graftling.notices import notice_id, notice_text
 from graftling.process import process_ancestors, process_arguments, process_executable
@@ -34,7 +34,7 @@ from graftling.shutdown import CLOSE_SECONDS, exit_if_unconfirmed, stop_children
 from graftling.stdio import use_utf8_stdio
 
 # Top-level host configuration keys; each Runtime key holds that driver's settings.
-CONFIG_KEYS = frozenset({'root', 'dsh', 'claude', 'codex', 'pi'})
+CONFIG_KEYS = frozenset({'root', 'dsh', 'claude', 'codex', 'pi', 'antigravity'})
 # How long a written notice waits for the plugin's acknowledgement.
 ACK_SECONDS = 10.0
 # How many passes one host makes over the held notices, and the pause between
@@ -95,15 +95,13 @@ def read_configuration(document: object) -> tuple[Path, dict]:
     """Validate the Task-free host configuration; return the root and its settings."""
     if not isinstance(document, dict):
         raise ValueError('The DSH host configuration must be a JSON object.')
-    if any(is_host_only_runtime(key) for key in document):
-        raise ValueError(HOST_ONLY_REFUSAL)
     unknown = set(document) - CONFIG_KEYS
     if unknown:
         raise ValueError(f'Unknown DSH host configuration keys: {sorted(unknown)}; allowed: {sorted(CONFIG_KEYS)}.')
     root = document.get('root')
     if not isinstance(root, str) or not Path(root).is_absolute():
         raise ValueError('The DSH host configuration needs an absolute data root "root".')
-    settings = {key: document.get(key) for key in ('dsh', 'claude', 'codex', 'pi')}
+    settings = {key: document.get(key) for key in ('dsh', 'claude', 'codex', 'pi', 'antigravity')}
     for key, value in settings.items():
         if value is not None and not isinstance(value, dict):
             raise ValueError(f'"{key}" must be an object of {key} settings.')
@@ -145,6 +143,10 @@ def runtime_drivers(cwd: Path, settings: Mapping[str, Any], parent_model: str | 
         from graftling.pi.driver import PiDriver
 
         drivers['pi'] = PiDriver({'worktree_path': str(cwd), **settings['pi']})
+    if settings.get('antigravity') is not None:
+        from graftling.antigravity.driver import antigravity_child_driver
+
+        drivers['antigravity'] = antigravity_child_driver(settings['antigravity'], cwd)
     return drivers
 
 

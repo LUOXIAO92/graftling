@@ -5,17 +5,18 @@ the Antigravity CLI (`agy`), the Antigravity 2.0 desktop app, or the Antigravity
 (See the [README](../../README.md) for an overview.)
 
 **Status.** Built to Antigravity's documented workspace-plugin contract and run for real
-in interactive `agy` CLI sessions on macOS: calls served, Claude children, notices, the
-refused `antigravity` child, and the denied native subagent. Where `agy` differs from the
+in interactive `agy` CLI sessions on macOS: calls served, Claude children, notices and the
+denied native subagent. Where `agy` differs from the
 documentation, this guide describes `agy`'s observed behavior
 ([Plugin contract](#plugin-contract)). The 2.0 desktop app and the IDE use the same
 plugin files and have not been tried on any machine.
 
-**Antigravity is host-only.** graftling never launches Antigravity—not as a child, not
-headless, and not via `agy -p`, ACP, `agentapi new-conversation`, or its SDK. The only
-Antigravity command it runs is `agentapi send-message` into the conversation it already
-serves ([Notices](#notices)). Any child Runtime named `antigravity` is refused before
-anything is created or started, and nothing enables it ([Refusals](#refusals)).
+**What graftling starts.** As a host, the only Antigravity command graftling runs is
+`agentapi send-message` into the conversation it already serves ([Notices](#notices)). Any
+host—this one, Claude Code, Codex, Pi or DSH—can also run managed `antigravity` children:
+each is the official, unmodified `agy acp` ([Antigravity as a child](#antigravity-as-a-child-agy-acp)).
+graftling never runs `agy -p`, `agentapi new-conversation` or the SDK, and never reads,
+copies or forwards agy's login.
 
 ## Prerequisites
 
@@ -261,14 +262,55 @@ their outcomes for the next startup, and records the stop in `host.log`.
 
 ## Refusals
 
-- Any `create`, `models`, `config.yml` connection or preset, host `runtimes` entry
-  (Claude Code, Codex, Antigravity), or configuration key (Pi, DSH) naming `antigravity`
-  is refused before any directory is created or process started—returning
-  `unsupported-runtime` from a tool call, or `invalid-config` (or the host's own startup
-  refusal) from configuration. The message states that Antigravity is supported only as an
-  interactive host.
 - No child Runtime, child MCP server, or Codex tool shell ever receives an
-  `ANTIGRAVITY_*` variable ([`PUBLIC_API.md`](../../PUBLIC_API.md) section 3.1).
+  `ANTIGRAVITY_*` variable ([`PUBLIC_API.md`](../../PUBLIC_API.md) section 3.1), and that
+  includes an `antigravity` child.
+- An `antigravity` connection in `config.yml` that sets `home`, `provider`, `base_url` or
+  `api_key_env` is refused at `create` (`invalid-config`): agy runs with its own login and
+  endpoint, which graftling never reads or replaces. `reasoning_effort` is refused
+  (`invalid-reasoning-effort`).
+
+## Antigravity as a child (agy acp)
+
+Any host can run managed Antigravity children with `create` and `"runtime": "antigravity"`.
+Each execution starts the official `agy acp` (the Agent Client Protocol on stdio), with its
+own process tree and the child's working directory; agy runs its own agent loop and login.
+
+**Status.** Shown by stand-in tests (a stand-in `agy acp` that speaks the protocol's
+published shapes): create, `models`, several turns, `send` and `resume` through
+`session/load`, the child's own MCP channel and its kernel-PID check, permission requests
+answered by the parent, `interrupt`, `retire`, and the Session v5 archive. The protocol
+facts of a real `agy acp` are being probed; until this paragraph records them, no real
+`agy acp` child has run.
+
+**Enable it.** Add `antigravity` to the host's child Runtimes—`runtimes` in the Claude Code,
+Codex or Antigravity host configuration, the `antigravity` key in a Pi or DSH host
+configuration:
+
+```json
+"runtimes": {"antigravity": {"sandbox": true}}
+```
+
+Optional keys: `executable` (default `agy` on `PATH`), `model` (default model id), `mode`
+(an ACP session mode id), `sandbox` (`agy acp --sandbox`) and `add_dirs` (absolute
+directories, each passed as `--add-dir`). Log in with `agy` yourself first; graftling does
+not inspect or manage that login.
+
+**Models.** `models` with `"runtime": "antigravity"` asks a fresh `agy acp` for this
+login's models (no prompt is sent, so no quota is used; agy may record that empty
+Session). `create` runs exactly the `model` you name, or fails; without one, agy's current
+model, shown as `resolved_model` in `status`.
+
+**Approvals.** agy's permission requests wait for the parent: `requests` shows each one
+(method `session/request_permission`, agy's options unchanged) and `reply` answers it with
+`{"optionId": "<the allow_once or a reject option>"}` or `{"outcome": "cancelled"}`.
+`allow_always` is refused, so a parent approves one request at a time. A connection's
+reviewer, when set, is asked first and can approve only that one request.
+
+**Limits.** Input sent while a turn runs starts the next turn when this one ends (ACP has
+no input into a running turn). Event times in the archive are graftling's receipt times.
+Token usage is archived only when agy reports it in the `session/prompt` result.
+
 
 ## Plugin contract
 
@@ -349,7 +391,11 @@ CLI on macOS behaved as described below; the 2.0 app and the IDE have not been t
 
 ## Windows
 
-Not tried. The generated hook command is quoted for `cmd.exe`, and the server launches
+An `antigravity` child on Windows is covered only by tests: a `.cmd` or `.bat` `agy`
+launcher runs through `cmd.exe` with graftling's fixed arguments, and the child's tree is a
+job, as for the other Runtimes.
+
+The host itself is not tried. The generated hook command is quoted for `cmd.exe`, and the server launches
 like the Claude Code host on Windows (via the venv's base interpreter). Because the host
 does not inspect other processes' environments on Windows, only the hook command itself
 refuses a tool call's environment there. Windows has no FIFOs: `configuration` writes no

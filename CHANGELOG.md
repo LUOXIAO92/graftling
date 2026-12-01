@@ -13,6 +13,32 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## Unreleased
+
+### Added
+
+- Google Antigravity is a child Runtime (678): `create` with `"runtime": "antigravity"`
+  runs the official, unmodified `agy acp` (Agent Client Protocol over stdio) with agy's own
+  login, which graftling never reads or forwards. `models` asks `agy acp` itself; a named
+  model runs exactly or fails; agy's permission requests wait for the parent's `reply`
+  (one request at a time) or a connection's reviewer; `send` queues the next turn,
+  `resume` and later executions use `session/load`, `interrupt` uses `session/cancel`;
+  each member's own `graftling` MCP server carries its channel under the same kernel-PID
+  check as the other Runtimes; the Session v5 archive keeps the conversation, thinking,
+  tool calls, the model and split token usage (`AcpArchive`). Enabled with
+  `runtimes.antigravity` (Claude Code, Codex and Antigravity hosts) or the `antigravity`
+  key (Pi and DSH hosts); `AntigravityDriver` and `antigravity_child_driver` are public
+  (`PUBLIC_API.md` 1.9). Shown by stand-in tests.
+- `tests/agy_acp_probe/steps.zsh`: minimal probes of a real `agy acp` (capabilities, the
+  MCP channel, models, permissions, cancel, usage and `session/load`).
+
+### Changed
+
+- `antigravity` is no longer refused as a child Runtime: `create`, `models`, `config.yml`
+  connections and presets, host `runtimes` and the Pi and DSH configuration key now accept
+  it (previously `unsupported-runtime` or `invalid-config`, 657). `ANTIGRAVITY_*` variables
+  are still removed from every child's environment.
+
 ## 0.13.1 (compatible)
 
 ### Fixed

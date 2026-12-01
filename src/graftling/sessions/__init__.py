@@ -33,6 +33,7 @@ __getattr__ = _lazy_names({
     'collect_jsonl': ('graftling.sessions.dsh', 'collect_jsonl'),
     'DshLiveFrames': ('graftling.sessions.dsh_live', 'DshLiveFrames'),
     'PiArchive': ('graftling.sessions.pi', 'PiArchive'),
+    'AcpArchive': ('graftling.sessions.antigravity', 'AcpArchive'),
     'import_native': ('graftling.sessions.migration', 'import_native'),
     'import_sqlite': ('graftling.sessions.migration', 'import_sqlite'),
     'verify_sqlite': ('graftling.sessions.migration', 'verify_sqlite'),
@@ -45,6 +46,6 @@ __all__ = [
     'upgrade_event', 'upgrade_header', 'validate_header', 'validate_session',
     'CodexJsonlArchive', 'NativeInputError', 'rollout_record',
     'CodexHistoryArchive', 'codex_attachments', 'DshArchive', 'attachment_refs',
-    'attempt_usage', 'collect_jsonl', 'DshLiveFrames', 'PiArchive',
+    'attempt_usage', 'collect_jsonl', 'DshLiveFrames', 'PiArchive', 'AcpArchive',
     'import_native', 'import_sqlite', 'verify_sqlite',
 ]
