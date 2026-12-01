@@ -45,10 +45,11 @@ handshake's refusals, the Sidecar's install and removal in a temporary Antigravi
 configuration directory, and no regular file holding the CSRF token, plus enforcement
 that `antigravity` is never a child and `ANTIGRAVITY_*` never reaches one, and the
 workspace plugin's standard-library registration script registering where graftling
-cannot be imported. A real `agy` session in the standard sandbox showed the parts the
-handshake relies on (process ancestry of `run_command`, the record lock, the real
-`agentapi` passing the executable check, the system Python running a workspace script);
-the push, the Sidecar and the guidance have not run end to end in a real `agy` session.
+cannot be imported. Real interactive `agy` CLI sessions on macOS ran the `SessionStart` /
+`PreInvocation` guidance, the standard-sandbox `register_agentapi.py` 0600 FIFO handshake
+and the idle-conversation wake-up (`agy agentapi send-message`) end to end, with no regular
+file holding the CSRF token; the managed Sidecar's files were checked in a temporary
+configuration directory without starting `agy`.
 The 2.0 desktop app and the IDE share the CLI's plugin contract and have not been tried
 ([Antigravity](install/antigravity.md)).
 

@@ -13,6 +13,17 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## Unreleased
+
+The version number is unchanged until the release (676).
+
+### Fixed
+
+- The bundled plugin manifests (`dsh/package.json`, `pi/package.json`,
+  `claude-plugin/.claude-plugin/plugin.json`), left at `0.12.0` in `v0.13.0`, now carry the
+  package version again, and `PUBLIC_API.md` records the `0.13.0` and `0.13.1` classifications
+  and the real `agy` CLI acceptance of the notice push and FIFO handshake (676).
+
 ## 0.13.0 (incompatible)
 
 ### Added
