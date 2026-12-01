@@ -13,9 +13,7 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
-## Unreleased
-
-The version number is unchanged until the release (676).
+## 0.13.1 (compatible)
 
 ### Fixed
 
