@@ -13,7 +13,7 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
-## Unreleased
+## 0.14.0 (incompatible)
 
 ### Added
 

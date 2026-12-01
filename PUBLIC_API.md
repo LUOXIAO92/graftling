@@ -199,7 +199,7 @@ notes (`install/`) are public with their documented flags:
 - 0.12.0 (657): the Google Antigravity host: `python -m graftling.antigravity.host
   configuration --project <dir> [--write]`, `... serve --config <file>` and the hook
   command `python -m graftling.antigravity.hook`, with the files and keys of 1.8.
-  Unreleased (674): `... configuration --project <dir> [--write] [--gemini-config-dir
+  0.13.0 (674): `... configuration --project <dir> [--write] [--gemini-config-dir
   <dir>] [--no-sidecar]`, `... uninstall --project <dir> [--gemini-config-dir <dir>]`,
   `... register-agentapi --project <dir> [--config <file>]` and `... sidecar --project
   <dir> [--config <file>]`, the managed Sidecar's `sidecar.json` and `config.json` entry,
@@ -2980,6 +2980,11 @@ Consumers must ignore result fields and archive fields they do not know.
 
 Recorded classifications:
 
+- 0.14.0 is incompatible and raises the minor version, by the user's decision of 2026-12-01 (Worldline
+  user-decision 20261201T213421.240565+0900): `antigravity` is a child Runtime (678, 682), so 657's documented
+  refusal of `antigravity` as a child (`unsupported-runtime`, `invalid-config`) is withdrawn, which changes
+  observable behaviour; a managed child's own agy no longer has its tools denied by the workspace hook (680).
+  A GraphTraj on 0.14.x keeps `graftling>=0.14.0,<0.15`.
 - 0.13.1 is compatible (patch release), by the user's decision of 2026-12-01 (Worldline
   user-decision 20261201T104804.639054+0900): the bundled plugin manifests (`dsh/package.json`,
   `pi/package.json`, `claude-plugin/.claude-plugin/plugin.json`), left at `0.12.0` in the `v0.13.0`
