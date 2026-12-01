@@ -127,10 +127,10 @@ def test_a_relayed_message_has_the_exact_header() -> None:
 
 
 def test_every_relayed_message_header_has_its_spaces() -> None:
-    """Each producer (Claude, Codex, Pi) writes ``[subagents · {child} → {parent}]``, spaced like the frames."""
+    """Each producer (Claude, Codex, Pi, Antigravity) writes ``[subagents · {child} → {parent}]``, spaced like the frames."""
     sources = [(path, line) for path in production_files() if path.suffix == '.py'
                for line in path.read_text(encoding='utf-8').splitlines() if '[subagents ·' in line]
-    assert len(sources) == 5
+    assert len(sources) == 6
     for path, line in sources:
         assert re.search(r'\[subagents · \{[^}]+\} → \{run\.agent\}\]', line), (path, line)
 

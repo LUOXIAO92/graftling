@@ -1,7 +1,7 @@
 """The ``antigravity`` child Runtime (678): managed ``agy acp`` members, against a stand-in agy only.
 
-tests/agy_acp_standin.py serves ACP over stdio like ``agy acp``; no real Antigravity runs
-and no quota is used. Each test drives the Claude Code host's backend (``IndependentCalls``)
+tests/agy_acp_standin.py serves ACP over stdio in the shapes the real ``agy acp`` 1.5.20
+answered in the 678 probes; no real Antigravity runs and no quota is used. Each test drives the Claude Code host's backend (``IndependentCalls``)
 with ``runtimes.antigravity`` through the public ``subagents`` features.
 """
 from __future__ import annotations
@@ -17,6 +17,7 @@ import pytest
 
 from graftling import AgentsError
 from graftling.antigravity import acp
+from graftling.approval import check_reply
 from graftling.antigravity.driver import antigravity_child_driver
 from graftling.claude.host import IndependentCalls
 from graftling.connection import connection_operation
@@ -148,13 +149,26 @@ def test_models_come_from_agy_and_a_requested_model_runs_exactly(main: Main, agy
     [listed] = main('models', runtime='antigravity')['result']['connections']
     assert listed['status'] == 'available'
     assert [model['id'] for group in listed['groups'] for model in group['models']] == [
-        'gemini-3-pro', 'gemini-3-flash', 'claude-sonnet-4-5']
-    agent = main('create', runtime='antigravity', instruction='hello', model='gemini-3-flash')['agent']
+        'gemini-4-neon-high', 'gemini-4-neon-low', 'gemini-4-neon-medium',
+        'claude-sonnet-5-5-high', 'claude-sonnet-5-5-low', 'claude-sonnet-5-5-medium']
+    assert {group['provider'] for group in listed['groups']} == {'antigravity'}
+    agent = main('create', runtime='antigravity', instruction='hello', model='claude-sonnet-5-5-low')['agent']
     assert main.ended(agent)['outcome'] == 'completed'
-    assert [row['params']['modelId'] for row in requests_of(agy['state'], 'session/set_model')] == ['gemini-3-flash']
+    assert [row['params']['modelId'] for row in requests_of(agy['state'], 'session/set_model')] == [
+        'claude-sonnet-5-5-low']
     error = main.failing('create', runtime='antigravity', instruction='hello', model='gemini-0-imaginary')
     assert error['code'] == 'invalid-model'
-    error = main.failing('create', runtime='antigravity', instruction='hello', reasoning_effort='high')
+
+
+def test_reasoning_effort_is_agys_thought_level(main: Main, agy: dict) -> None:
+    """An effort sets agy's thought_level option; a model id naming another level contradicts it."""
+    agent = main('create', runtime='antigravity', instruction='hello', reasoning_effort='low')['agent']
+    assert main.ended(agent)['outcome'] == 'completed'
+    [option] = requests_of(agy['state'], 'session/set_config_option')
+    assert (option['params']['configId'], option['params']['value']) == ('thought_level', 'low')
+    assert main('status', agent=agent)['result']['resolved_model'] == 'gemini-4-neon-low'
+    error = main.failing('create', runtime='antigravity', instruction='hello', model='gemini-4-neon-high',
+                         reasoning_effort='low')
     assert error['code'] == 'invalid-reasoning-effort'
 
 
@@ -162,6 +176,10 @@ def test_the_member_mcp_server_carries_its_own_authenticated_connection(main: Ma
     """agy starts this member's graftling MCP server in its own tree; only that tree may use the channel."""
     request = json.dumps({'action': 'execute', 'feature': 'status', 'arguments': {}})
     agent = main('create', runtime='antigravity', instruction=f'MCP call graftling subagents {request}')['agent']
+    # agy asks before every MCP tool call too.
+    [pending] = until(lambda: main('requests', agent=agent)['result']['requests'])
+    assert pending['params']['toolCall']['name'] == 'mcp_graftling_subagents'
+    main('reply', agent=agent, request=pending, response={'optionId': 'allow'})
     done = main.ended(agent)
     assert done['outcome'] == 'completed'
     assert '"agents"' in done['last_message'] and 'error' not in done['last_message'], done['last_message']
@@ -188,18 +206,28 @@ def test_a_permission_request_waits_for_the_parent_and_is_answered_once(main: Ma
     agent = main('create', runtime='antigravity', instruction=shell(f'echo made > {target.name}'))['agent']
     [pending] = until(lambda: main('requests', agent=agent)['result']['requests'])
     assert pending['method'] == 'session/request_permission'
-    assert [option['kind'] for option in pending['params']['options']] == ['allow_once', 'allow_always', 'reject_once']
+    assert [(option['optionId'], option['kind']) for option in pending['params']['options']] == [
+        ('allow', 'allow_once'), ('deny', 'reject_once')]
+    assert pending['params']['toolCall']['rawInput']['CommandLine'] == f'echo made > {target.name}'
     assert not target.exists()
-    error = main.failing('reply', agent=agent, request=pending, response={'optionId': 'allow_always'})
-    assert error['code'] == 'authority-denied'
     error = main.failing('reply', agent=agent, request=pending, response={'optionId': 'not-offered'})
     assert error['code'] == 'invalid-input'
-    receipt = main('reply', agent=agent, request=pending, response={'optionId': 'allow_once'})['result']
+    receipt = main('reply', agent=agent, request=pending, response={'optionId': 'allow'})['result']
     assert receipt['reply_status'] == 'answered'
     assert main.ended(agent)['last_message'] == 'done'
     assert target.read_text().strip() == 'made'
-    [permission] = requests_of(agy['state'], 'session/request_permission') or [None]
-    assert permission is None  # agy's request reached the parent; graftling never asks agy
+
+
+def test_a_parent_may_not_approve_more_than_one_request() -> None:
+    """ACP's allow_always is never a parent's reply; allow_once and a reject option are."""
+    request = {'method': 'session/request_permission', 'params': {'options': [
+        {'optionId': 'once', 'kind': 'allow_once'}, {'optionId': 'always', 'kind': 'allow_always'},
+        {'optionId': 'no', 'kind': 'reject_once'}]}}
+    with pytest.raises(AgentsError) as refused:
+        check_reply(request, {'optionId': 'always'})
+    assert refused.value.code == 'authority-denied'
+    check_reply(request, {'optionId': 'once'})
+    check_reply(request, {'optionId': 'no'})
 
 
 def test_a_declined_permission_runs_nothing(main: Main, agy: dict) -> None:
@@ -245,9 +273,10 @@ def test_session_v5_archive_keeps_conversation_thinking_tools_model_and_split_us
                                                                                      agy: dict) -> None:
     made = Main(tmp_path, config='save_normalized_sessions: true\n')
     try:
-        agent = made('create', runtime='antigravity', instruction=shell('echo hi'), model='gemini-3-flash')['agent']
+        agent = made('create', runtime='antigravity', instruction=shell('echo hi'),
+                     model='claude-sonnet-5-5-low')['agent']
         [pending] = until(lambda: made('requests', agent=agent)['result']['requests'])
-        made('reply', agent=agent, request=pending, response={'optionId': 'allow_once'})
+        made('reply', agent=agent, request=pending, response={'optionId': 'allow'})
         assert made.ended(agent)['outcome'] == 'completed'
         made('send', agent=agent, message='second')
         assert made.ended(agent)['last_message'] == 'standin: second'
@@ -260,14 +289,54 @@ def test_session_v5_archive_keeps_conversation_thinking_tools_model_and_split_us
         validate_session(store.header, store.events())
         assert store.header['native']['runtime'] == 'antigravity' and store.header['origin'] == 'subagent'
         assistants = [event for event in store.events() if event['type'] == 'assistant/message']
-        assert {event['data']['message']['source']['model'] for event in assistants} == {'gemini-3-flash'}
+        assert {event['data']['message']['source']['model'] for event in assistants} == {'claude-sonnet-5-5-low'}
+        [call] = [event for event in store.events() if event['type'] == 'tool/call']
+        assert (call['data']['name'], json.loads(call['data']['arguments'])['CommandLine']) == ('run_command', 'echo hi')
         assert any(block['type'] == 'reasoning' for event in assistants for block in event['data']['message']['content'])
         usage = [event['data']['usage'] for event in assistants if 'usage' in event['data']]
         prompt = shell('echo hi')
-        assert usage[0] == {'inputTokens': 100 + len(prompt) - 40, 'outputTokens': 7, 'cacheReadTokens': 40,
-                            'reasoningTokens': 3, 'totalTokens': 110 + len(prompt)}
+        # agy's input and cached reads are disjoint already (their sum with output is the total).
+        assert usage[0] == {'inputTokens': 100 + len(prompt), 'outputTokens': 7, 'cacheReadTokens': 40,
+                            'cacheWriteTokens': 0, 'reasoningTokens': 3, 'totalTokens': 147 + len(prompt)}
         users = [event['data']['content'][0]['text'] for event in store.events() if event['type'] == 'user/message']
         assert users == [prompt, 'second']
+    finally:
+        made.stop()
+
+
+REVIEWER = 'import json, sys\nsys.stdin.read()\nprint(json.dumps({"decision": "allow", "reason": "fine"}))\n'
+
+
+def reviewed_config(tmp_path: Path) -> str:
+    (tmp_path / 'reviewer.py').write_text(REVIEWER, encoding='utf-8')
+    return (f'reviewers:\n  checker:\n    command: [{sys.executable}, {tmp_path}/reviewer.py]\n'
+            'connections:\n  ag:\n    runtime: antigravity\n    review: checker\n')
+
+
+def test_a_reviewer_allows_a_call_but_never_running_it_outside_agys_sandbox(tmp_path: Path, agy: dict) -> None:
+    """With --sandbox agy asks again with BypassSandbox: an allowing reviewer still leaves that to the parent."""
+    made = Main(tmp_path, {'sandbox': True}, config=reviewed_config(tmp_path))
+    try:
+        agent = made('create', runtime='antigravity', instruction=shell('echo x > out.txt'))['agent']
+        [pending] = until(lambda: made('requests', agent=agent)['result']['requests'])
+        assert pending['params']['toolCall']['rawInput']['BypassSandbox'] is True
+        assert pending['params']['review']['decision'] == 'allow'
+        made('reply', agent=agent, request=pending, response={'optionId': 'deny'})
+        assert made.ended(agent)['last_message'] == 'rejected'
+        assert not (made.cwd / 'out.txt').exists()
+        calls = [json.loads(line) for line in (agy['state'] / 'calls.jsonl').read_text().splitlines()]
+        assert {tuple(call['argv']) for call in calls if call['argv'][:1] == ['acp']
+                and '--help' not in call['argv']} == {('acp', '--sandbox')}
+    finally:
+        made.stop()
+
+
+def test_a_reviewer_allow_answers_agy_without_the_parent(tmp_path: Path, agy: dict) -> None:
+    made = Main(tmp_path, config=reviewed_config(tmp_path))
+    try:
+        agent = made('create', runtime='antigravity', instruction=shell('echo reviewed > r.txt'))['agent']
+        assert made.ended(agent)['last_message'] == 'done'
+        assert (made.cwd / 'r.txt').read_text().strip() == 'reviewed'
     finally:
         made.stop()
 

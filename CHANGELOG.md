@@ -28,7 +28,9 @@ The numbers in parentheses are the project's Task numbers.
   tool calls, the model and split token usage (`AcpArchive`). Enabled with
   `runtimes.antigravity` (Claude Code, Codex and Antigravity hosts) or the `antigravity`
   key (Pi and DSH hosts); `AntigravityDriver` and `antigravity_child_driver` are public
-  (`PUBLIC_API.md` 1.9). Shown by stand-in tests.
+  (`PUBLIC_API.md` 1.9). `reasoning_effort` sets agy's `thought_level`. Shown by stand-in
+  tests shaped after the probed real `agy acp` 1.5.20; no managed child has run on a real
+  `agy acp` yet.
 - `tests/agy_acp_probe/steps.zsh`: minimal probes of a real `agy acp` (capabilities, the
   MCP channel, models, permissions, cancel, usage and `session/load`).
 

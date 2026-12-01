@@ -2,7 +2,16 @@
 
 Run as ``python agy_acp_standin.py --state <directory> [agy arguments]``; tests put a
 wrapper named ``agy`` on PATH. It speaks the Agent Client Protocol (newline JSON-RPC 2.0)
-in the shapes the real ``agy acp`` answered in the 678 probes; what each prompt does is
+in the shapes the real ``agy acp`` 1.5.20 answered in the 678 probes (macOS, 2026-12-01):
+initialize without ``mcpCapabilities``; models with the effort in the id plus
+``configOptions`` (model family, ``thought_level``, mode); ``config_option_update`` after
+a switch; tool calls with ``name``/``args``/``rawInput`` that ask
+``session/request_permission`` (string ids, options ``allow``/``deny``) for shell commands
+and MCP tools alike; with ``--sandbox`` a shell command first runs sandboxed and is then
+asked again with ``BypassSandbox``; ``session/cancel`` ends the prompt at once with
+``cancelled``, even with a permission pending; the prompt result's usage keeps input,
+cached reads and output disjoint (their sum is ``totalTokens``; thoughts are inside
+output); ``session/load`` replays user, tool and agent records. What each prompt does is
 chosen by its text, so tests and the probe rehearsal script whole turns:
 
 - ``MCP tool <tool> (server <name>) with text "<t>"`` calls that tool of the stdio MCP
@@ -31,11 +40,14 @@ import time
 import uuid
 
 VERSION = '1.0.0-standin'
-MODELS = [{'modelId': 'gemini-3-pro', 'name': 'Gemini 3 Pro', 'description': 'stand-in'},
-          {'modelId': 'gemini-3-flash', 'name': 'Gemini 3 Flash', 'description': 'stand-in'},
-          {'modelId': 'claude-sonnet-4-5', 'name': 'Claude Sonnet 4.5', 'description': 'stand-in'}]
-MODES = [{'id': 'default', 'name': 'Default', 'description': 'Ask before acting'},
-         {'id': 'plan', 'name': 'Plan', 'description': 'Plan only'}]
+LEVELS = ('low', 'medium', 'high', 'xhigh')
+FAMILIES = {'gemini-4-neon': 'Gemini 4 Neon', 'claude-sonnet-5-5': 'Claude Sonnet 5.5'}
+MODELS = [{'modelId': f'{family}-{level}', 'name': f'{name} ({level.capitalize()})'}
+          for family, name in FAMILIES.items() for level in ('high', 'low', 'medium')]
+MODES = [{'id': 'default', 'name': 'Default', 'description': 'Ask before edits and commands.'},
+         {'id': 'accept-edits', 'name': 'Accept edits', 'description': 'Approve file edits.'},
+         {'id': 'auto', 'name': 'Auto', 'description': 'Approve edits and safe commands.'},
+         {'id': 'plan', 'name': 'Plan', 'description': 'Plan carefully before executing a task.'}]
 HELP = ('Usage: agy acp [--stdio] [--sandbox] [--add-dir DIR] [--include-default-customizations]\n'
         'Serve the Agent Client Protocol over stdio.\n')
 TOP_HELP = 'Usage: agy [options] [command]\nCommands:\n  acp  Agent Client Protocol server\n  --sandbox\n'
@@ -85,15 +97,17 @@ def update(session: dict, body: dict, keep: bool = True) -> None:
     write({'jsonrpc': '2.0', 'method': 'session/update', 'params': {'sessionId': session['id'], 'update': body}})
 
 
-def ask(method: str, params: dict) -> dict:
-    """A request to the client; waits for its response."""
+def ask(method: str, params: dict, session: dict | None = None) -> dict:
+    """A request to the client (a string id, as agy sends); waits for its response or the turn's cancel."""
     with response_ready:
         next_request[0] += 1
-        request_id = next_request[0]
+        request_id = str(next_request[0])
     write({'jsonrpc': '2.0', 'id': request_id, 'method': method, 'params': params})
     with response_ready:
         while request_id not in responses:
-            response_ready.wait()
+            if session is not None and session['cancelled'].is_set():
+                return {'result': {'outcome': {'outcome': 'cancelled'}}}
+            response_ready.wait(0.05)
         return responses.pop(request_id)
 
 
@@ -140,37 +154,37 @@ class Mcp:
             self.proc.kill()
 
 
-def tool_turn(session: dict, kind: str, title: str, act, permission: bool) -> tuple[bool, str]:
-    call_id = 'call_' + uuid.uuid4().hex[:8]
-    update(session, {'sessionUpdate': 'tool_call', 'toolCallId': call_id, 'title': title, 'kind': kind,
-                     'status': 'pending', 'rawInput': {'title': title}})
-    if permission:
-        answer = ask('session/request_permission', {
-            'sessionId': session['id'],
-            'toolCall': {'toolCallId': call_id, 'title': title, 'kind': kind, 'status': 'pending'},
-            'options': [{'optionId': 'allow_once', 'name': 'Allow', 'kind': 'allow_once'},
-                        {'optionId': 'allow_always', 'name': 'Always allow', 'kind': 'allow_always'},
-                        {'optionId': 'reject_once', 'name': 'Reject', 'kind': 'reject_once'}]})
-        outcome = (answer.get('result') or {}).get('outcome') or {}
-        if session['cancelled'].is_set() or outcome.get('outcome') == 'cancelled':
-            update(session, {'sessionUpdate': 'tool_call_update', 'toolCallId': call_id, 'status': 'failed'})
-            return False, 'cancelled'
-        if not str(outcome.get('optionId', '')).startswith('allow'):
-            update(session, {'sessionUpdate': 'tool_call_update', 'toolCallId': call_id, 'status': 'failed',
-                             'content': [{'type': 'content', 'content': {'type': 'text', 'text': 'rejected'}}]})
-            return False, 'rejected'
-    update(session, {'sessionUpdate': 'tool_call_update', 'toolCallId': call_id, 'status': 'in_progress'})
+def tool_turn(session: dict, kind: str, name: str, title: str, raw: dict, act) -> tuple[bool, str]:
+    """One tool call as agy reports it: in_progress, pending, a permission request, then its end."""
+    call_id = 'call_' + str(uuid.uuid4().int)[:19]
+    base = {'toolCallId': call_id, 'name': name, 'args': raw, 'kind': kind, 'title': title, 'rawInput': raw}
+    update(session, {'sessionUpdate': 'tool_call', **base, 'status': 'in_progress'})
+    update(session, {'sessionUpdate': 'tool_call_update', **base, 'status': 'pending'}, keep=False)
+    answer = ask('session/request_permission', {
+        'sessionId': session['id'], 'toolCall': {'sessionUpdate': 'tool_call', **base, 'status': 'pending'},
+        'options': [{'optionId': 'allow', 'name': 'Allow', 'kind': 'allow_once'},
+                    {'optionId': 'deny', 'name': 'Deny', 'kind': 'reject_once'}]}, session)
+    outcome = (answer.get('result') or {}).get('outcome') or {}
+    if session['cancelled'].is_set() or outcome.get('outcome') == 'cancelled':
+        update(session, {'sessionUpdate': 'tool_call_update', **base, 'status': 'failed'})
+        return False, 'cancelled'
+    if outcome.get('optionId') != 'allow':
+        update(session, {'sessionUpdate': 'tool_call_update', **base, 'status': 'failed',
+                         'content': [{'type': 'content', 'content': {'type': 'text', 'text': 'rejected'}}]})
+        return False, 'rejected'
+    update(session, {'sessionUpdate': 'tool_call_update', **base, 'status': 'in_progress'}, keep=False)
     text = act()
-    update(session, {'sessionUpdate': 'tool_call_update', 'toolCallId': call_id, 'status': 'completed',
-                     'content': [{'type': 'content', 'content': {'type': 'text', 'text': text}}],
-                     'rawOutput': {'output': text}})
+    update(session, {'sessionUpdate': 'tool_call_update', **base, 'status': 'completed', 'rawOutput': text,
+                     'content': [{'type': 'content', 'content': {'type': 'text', 'text': text}}]})
     return True, text
 
 
 def run_prompt(session: dict, text: str) -> dict:
-    session['cancelled'].clear()
-    update(session, {'sessionUpdate': 'user_message_chunk', 'content': {'type': 'text', 'text': text}})
-    update(session, {'sessionUpdate': 'agent_thought_chunk', 'content': {'type': 'text', 'text': 'Thinking briefly.'}})
+    session['history'].append({'sessionUpdate': 'user_message_chunk', 'content': {'type': 'text', 'text': text}})
+    update(session, {'sessionUpdate': 'session_info_update', 'title': text[:30]}, keep=False)
+    update(session, {'sessionUpdate': 'usage_update', 'used': 12000, 'size': 1048576}, keep=False)
+    update(session, {'sessionUpdate': 'agent_thought_chunk', 'content': {'type': 'text', 'text': 'Thinking briefly.'}},
+           keep=False)
     reply = f'standin: {text}'
     probe = re.search(r'MCP tool (\S+) \(server (\S+)\) with text "([^"]*)"', text)
     general = re.search(r'MCP call (\S+) (\S+) (\{.*\})', text, re.S)
@@ -188,14 +202,26 @@ def run_prompt(session: dict, text: str) -> dict:
             if 'error' in result:
                 return 'error: ' + json.dumps(result['error'])
             return ''.join(item.get('text', '') for item in result['result'].get('content', []))
-        done, reply = tool_turn(session, 'other', f'{server_name}/{tool}', act, permission=False)
+        name = f'mcp_{server_name}_{tool}'
+        done, reply = tool_turn(session, 'other', name, f'Run {name}', dict(arguments), act)
     elif shell:
         command = shell.group(1).strip()
 
         def act() -> str:
             run = subprocess.run(command, shell=True, cwd=session['cwd'], capture_output=True, text=True)
             return run.stdout + run.stderr
-        done, output = tool_turn(session, 'execute', command, act, permission=True)
+        raw = {'CommandLine': command, 'WaitMsBeforeAsync': 5000, 'toolSummary': 'Run a command'}
+        if sandbox:
+            # agy first runs it in its sandbox, which refuses, then asks to run it outside.
+            call_id = 'call_' + str(uuid.uuid4().int)[:19]
+            base = {'toolCallId': call_id, 'name': 'run_command', 'args': raw, 'kind': 'execute', 'title': command,
+                    'rawInput': raw}
+            update(session, {'sessionUpdate': 'tool_call', **base, 'status': 'in_progress'})
+            update(session, {'sessionUpdate': 'tool_call_update', **base, 'status': 'completed', 'rawOutput':
+                             'Operation not permitted (sandbox)', 'content': [{'type': 'content', 'content': {
+                                 'type': 'text', 'text': 'Operation not permitted (sandbox)'}}]})
+            raw = {'BypassSandbox': True, **raw}
+        done, output = tool_turn(session, 'execute', 'run_command', command, raw, act)
         reply = 'done' if done else output
     elif 'Count from' in text:
         for number in range(1, 301):
@@ -214,18 +240,26 @@ def run_prompt(session: dict, text: str) -> dict:
                 continue
             break
     if session['cancelled'].is_set():
-        return {'stopReason': 'cancelled'}
+        save(session)
+        return {'stopReason': 'cancelled', 'usage': usage(text)}
     if reply:
         update(session, {'sessionUpdate': 'agent_message_chunk', 'content': {'type': 'text', 'text': reply}})
-    tokens = {'inputTokens': 100 + len(text), 'outputTokens': 7, 'cachedReadTokens': 40, 'thoughtTokens': 3,
-              'totalTokens': 110 + len(text)}
-    update(session, {'sessionUpdate': 'usage_update', 'used': tokens['totalTokens'], 'size': 1000000}, keep=False)
+    tokens = usage(text)
+    update(session, {'sessionUpdate': 'usage_update', 'used': tokens['totalTokens'], 'size': 1048576}, keep=False)
     save(session)
-    return {'stopReason': 'end_turn', 'usage': tokens, '_meta': {'model': session['model']}}
+    return {'stopReason': 'end_turn', 'usage': tokens}
+
+
+def usage(text: str) -> dict:
+    """Disjoint input, cached reads and output (thoughts inside output), summed in totalTokens."""
+    tokens = {'inputTokens': 100 + len(text), 'outputTokens': 7, 'cachedReadTokens': 40, 'cachedWriteTokens': 0,
+              'thoughtTokens': 3}
+    tokens['totalTokens'] = tokens['inputTokens'] + tokens['cachedReadTokens'] + tokens['outputTokens']
+    return tokens
 
 
 def new_session(params: dict, session_id: str | None = None, restored: dict | None = None) -> dict:
-    session = {'id': session_id or str(uuid.uuid4()), 'cwd': params['cwd'], 'model': 'gemini-3-pro',
+    session = {'id': session_id or str(uuid.uuid4()), 'cwd': params['cwd'], 'model': 'gemini-4-neon-high',
                'mode': 'default', 'history': [], 'cancelled': threading.Event(), 'mcp': {}, 'busy': False}
     if restored:
         session.update({key: restored[key] for key in ('model', 'mode', 'history')})
@@ -236,9 +270,28 @@ def new_session(params: dict, session_id: str | None = None, restored: dict | No
     return session
 
 
+def config_options(session: dict) -> list:
+    family, _, level = session['model'].rpartition('-')
+    return [{'id': 'model', 'name': 'Model', 'category': 'model', 'type': 'select', 'currentValue': family,
+             'options': [{'value': key, 'name': name} for key, name in FAMILIES.items()]},
+            {'id': 'thought_level', 'name': 'Thinking Level', 'category': 'thought_level', 'type': 'select',
+             'currentValue': level, 'options': [{'value': value, 'name': value} for value in LEVELS]},
+            {'id': 'mode', 'name': 'Mode', 'category': 'mode', 'type': 'select', 'currentValue': session['mode'],
+             'options': [{'value': mode['id'], 'name': mode['name']} for mode in MODES]}]
+
+
 def described(session: dict) -> dict:
-    return {'models': {'currentModelId': session['model'], 'availableModels': MODELS},
-            'modes': {'currentModeId': session['mode'], 'availableModes': MODES}}
+    return {'sessionId': session['id'], '_meta': {},
+            'models': {'currentModelId': session['model'], 'availableModels': MODELS},
+            'modes': {'currentModeId': session['mode'], 'availableModes': MODES},
+            'configOptions': config_options(session)}
+
+
+def after_new(session: dict) -> None:
+    update(session, {'sessionUpdate': 'available_commands_update',
+                     'availableCommands': [{'name': 'compact', 'description': 'Compact the conversation now.'}]},
+           keep=False)
+    update(session, {'sessionUpdate': 'usage_update', 'used': 0, 'size': 1048576}, keep=False)
 
 
 def handle(message: dict) -> None:
@@ -250,17 +303,20 @@ def handle(message: dict) -> None:
         if request_id is not None:
             write({'jsonrpc': '2.0', 'id': request_id, **({'error': error} if error else {'result': result})})
     if method == 'initialize':
-        reply({'protocolVersion': 1, 'agentInfo': {'name': 'antigravity', 'version': VERSION},
-               'agentCapabilities': {'loadSession': True,
+        capabilities = {'resume': {}, 'close': {}, 'load': {}, 'list': {}, 'additionalDirectories': {}}
+        reply({'protocolVersion': 1, 'agentInfo': {'name': 'Antigravity ACP Server', 'version': VERSION},
+               'agentCapabilities': {'loadSession': True, 'load_session': True,
                                      'promptCapabilities': {'image': True, 'audio': False, 'embeddedContext': True},
-                                     'mcpCapabilities': {'http': True, 'sse': False}},
-               'authMethods': [{'id': 'antigravity-login', 'name': 'Sign in with agy'}]})
+                                     'sessionCapabilities': capabilities, 'session_capabilities': capabilities,
+                                     'auth': {'logout': {}}},
+               'authMethods': [{'id': 'oauth-personal', 'name': 'Log in with Google'}]})
     elif method == 'session/new':
         if not logged_in:
             reply(error={'code': -32000, 'message': 'Authentication required'})
             return
         session = new_session(params)
-        reply({'sessionId': session['id'], **described(session)})
+        reply(described(session))
+        after_new(session)
     elif method == 'session/load':
         path = state / 'brain' / str(params.get('sessionId')) / 'session.json'
         if not path.exists():
@@ -269,8 +325,10 @@ def handle(message: dict) -> None:
         restored = json.loads(path.read_text(encoding='utf-8'))
         session = new_session(params, restored['id'], restored)
         for body in restored['history']:
-            update(session, body, keep=False)
+            if body.get('sessionUpdate') in ('user_message_chunk', 'tool_call', 'agent_message_chunk'):
+                update(session, body, keep=False)
         reply(described(session))
+        after_new(session)
     elif method == 'session/set_model':
         session = sessions.get(params.get('sessionId'))
         if session is None or params.get('modelId') not in [m['modelId'] for m in MODELS]:
@@ -279,6 +337,23 @@ def handle(message: dict) -> None:
         session['model'] = params['modelId']
         save(session)
         reply({})
+        update(session, {'sessionUpdate': 'config_option_update', 'configOptions': config_options(session)},
+               keep=False)
+    elif method == 'session/set_config_option':
+        session = sessions.get(params.get('sessionId'))
+        family, _, level = (session or {}).get('model', '').rpartition('-')
+        value = params.get('value')
+        if session is not None and params.get('configId') == 'thought_level' and value in LEVELS:
+            session['model'] = f'{family}-{value}'
+        elif session is not None and params.get('configId') == 'model' and value in FAMILIES:
+            session['model'] = f'{value}-{level}'
+        else:
+            reply(error={'code': -32602, 'message': f'Invalid config option: {params}'})
+            return
+        save(session)
+        reply({'configOptions': config_options(session)})
+        update(session, {'sessionUpdate': 'config_option_update', 'configOptions': config_options(session)},
+               keep=False)
     elif method == 'session/set_mode':
         session = sessions.get(params.get('sessionId'))
         if session is None or params.get('modeId') not in [m['id'] for m in MODES]:
@@ -294,16 +369,31 @@ def handle(message: dict) -> None:
             return
         text = ''.join(block.get('text', '') for block in params.get('prompt') or [] if block.get('type') == 'text')
 
+        session['cancelled'].clear()
+        session['reply'] = reply
+        session['answered'] = threading.Event()
+
         def turn() -> None:
             try:
-                reply(run_prompt(session, text))
+                result = run_prompt(session, text)
             except Exception as error:  # noqa: BLE001 - reported to the client
-                reply(error={'code': -32603, 'message': f'{type(error).__name__}: {error}'})
+                result, failure = None, {'code': -32603, 'message': f'{type(error).__name__}: {error}'}
+            with out_lock:
+                if session['answered'].is_set():
+                    return
+                session['answered'].set()
+            reply(result) if result is not None else reply(error=failure)
         threading.Thread(target=turn, daemon=True).start()
     elif method == 'session/cancel':
         session = sessions.get(params.get('sessionId'))
-        if session is not None:
+        if session is not None and 'answered' in session:
             session['cancelled'].set()
+            with out_lock:
+                done = session['answered'].is_set()
+                session['answered'].set()
+            if not done:
+                # agy ends the prompt at once, before any pending permission is answered.
+                session['reply']({'stopReason': 'cancelled', 'usage': usage('')})
     elif request_id is not None:
         reply(error={'code': -32601, 'message': f'Method not found: {method}'})
 

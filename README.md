@@ -19,7 +19,7 @@ commands, `subagents` and `subagents-mcp`. It is licensed under the
 | Codex | Yes: headless parent command | Yes | Yes | Yes |
 | Pi | Yes: Pi extension | Yes | Yes, with [its sandbox tools](docs/install/pi.md#what-a-pi-child-needs) | No: its sandbox (`srt`) is alpha there |
 | DSH | Yes: DSH plugin | Yes | Yes | Yes |
-| Google Antigravity | Yes: workspace plugin; real in the `agy` CLI on macOS (the 2.0 app and IDE have not been tried) | Not tried | Yes, as `agy acp`; stand-in tests only so far | Stand-in tests only |
+| Google Antigravity | Yes: workspace plugin; real in the `agy` CLI on macOS (the 2.0 app and IDE have not been tried) | Not tried | Yes, as `agy acp`; stand-in tests, with the protocol probed on a real `agy acp` | Stand-in tests only |
 
 Not every host-and-child pair has been run with real Runtimes.
 [Status and limits](docs/status-and-limits.md) lists which capabilities were observed on a

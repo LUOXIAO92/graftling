@@ -276,12 +276,29 @@ Any host can run managed Antigravity children with `create` and `"runtime": "ant
 Each execution starts the official `agy acp` (the Agent Client Protocol on stdio), with its
 own process tree and the child's working directory; agy runs its own agent loop and login.
 
-**Status.** Shown by stand-in tests (a stand-in `agy acp` that speaks the protocol's
-published shapes): create, `models`, several turns, `send` and `resume` through
-`session/load`, the child's own MCP channel and its kernel-PID check, permission requests
-answered by the parent, `interrupt`, `retire`, and the Session v5 archive. The protocol
-facts of a real `agy acp` are being probed; until this paragraph records them, no real
-`agy acp` child has run.
+**Status.** Shown by stand-in tests: create, `models`, several turns, `send` and `resume`
+through `session/load`, the child's own MCP channel and its kernel-PID check, permission
+requests answered by the parent or a reviewer, `interrupt`, `retire`, and the Session v5
+archive. The stand-in follows what a real `agy acp` (1.5.20, macOS) showed to the probes in
+`tests/agy_acp_probe/` (a client of its own, not graftling's driver); no graftling-managed
+child has run on a real `agy acp` yet. That real `agy acp`:
+
+- answered `initialize` with `loadSession: true`, no `mcpCapabilities`, and still ran the
+  stdio MCP server given to `session/new` as its own child process, with the variables given
+  for it (so the child's channel passes graftling's kernel-PID check);
+- listed its models in `session/new` with the thinking level in each id, switched with
+  `session/set_model`, and offered the level separately as the `thought_level` option;
+- asked `session/request_permission` before a shell command and before an MCP tool call,
+  with the options `allow` and `deny`; with `--sandbox` it ran the command in its sandbox
+  first and then asked again to run it outside (`BypassSandbox`);
+- ended a prompt `cancelled` within 0.01 s of `session/cancel`, also with a permission
+  request pending, and took the next prompt in the same Session;
+- reported token usage only in the `session/prompt` result, with input and cached reads
+  disjoint; no update named the model;
+- replayed the conversation for `session/load` in a new process and continued it.
+
+agy needs write access to its own data directory (`~/.gemini/antigravity-cli`): a host that
+runs under an OS sandbox without it gets `session/new` refused.
 
 **Enable it.** Add `antigravity` to the host's child Runtimes—`runtimes` in the Claude Code,
 Codex or Antigravity host configuration, the `antigravity` key in a Pi or DSH host
@@ -292,24 +309,28 @@ configuration:
 ```
 
 Optional keys: `executable` (default `agy` on `PATH`), `model` (default model id), `mode`
-(an ACP session mode id), `sandbox` (`agy acp --sandbox`) and `add_dirs` (absolute
-directories, each passed as `--add-dir`). Log in with `agy` yourself first; graftling does
+(an ACP session mode id: agy 1.5.20 offers `default`, `accept-edits`, `auto` and `plan`),
+`sandbox` (`agy acp --sandbox`) and `add_dirs` (absolute directories, each passed as
+`--add-dir`). Log in with `agy` yourself first; graftling does
 not inspect or manage that login.
 
 **Models.** `models` with `"runtime": "antigravity"` asks a fresh `agy acp` for this
 login's models (no prompt is sent, so no quota is used; agy may record that empty
 Session). `create` runs exactly the `model` you name, or fails; without one, agy's current
-model, shown as `resolved_model` in `status`.
+model, shown as `resolved_model` in `status`. `reasoning_effort` sets agy's thinking level
+(`low`, `medium`, `high`, `xhigh`).
 
 **Approvals.** agy's permission requests wait for the parent: `requests` shows each one
 (method `session/request_permission`, agy's options unchanged) and `reply` answers it with
-`{"optionId": "<the allow_once or a reject option>"}` or `{"outcome": "cancelled"}`.
-`allow_always` is refused, so a parent approves one request at a time. A connection's
-reviewer, when set, is asked first and can approve only that one request.
+`{"optionId": "allow"}`, `{"optionId": "deny"}` or `{"outcome": "cancelled"}`. A parent
+approves one request at a time (an `allow_always` option is refused). agy also asks before
+each MCP tool call, including the child's own `subagents` calls. A connection's reviewer,
+when set, is asked first and can approve only that one request, never a run outside agy's
+sandbox (`BypassSandbox`), which stays with the parent.
 
 **Limits.** Input sent while a turn runs starts the next turn when this one ends (ACP has
 no input into a running turn). Event times in the archive are graftling's receipt times.
-Token usage is archived only when agy reports it in the `session/prompt` result.
+The archived model is the one graftling selected; agy's updates name none.
 
 
 ## Plugin contract

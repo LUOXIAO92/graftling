@@ -12,6 +12,8 @@ from graftling.process_tree import tree_facts
 from graftling.runtime import RuntimeAdapterError
 from .acp import RPC_SECONDS, RUNTIME, AntigravityExecution, agy_executable
 
+# agy's thinking levels (configOption ``thought_level``), the ending of its model ids.
+EFFORTS = ('low', 'medium', 'high', 'xhigh')
 # The keys of a host's ``runtimes.antigravity`` entry.
 SETTINGS = frozenset({'executable', 'model', 'mode', 'sandbox', 'add_dirs'})
 # What a config.yml connection may set for this Runtime; agy keeps its own login and endpoint.
@@ -76,11 +78,16 @@ class AntigravityDriver:
                 raise AgentsError('invalid-config', f"An antigravity connection takes no {', '.join(given)}: agy "
                                                     'runs with its own login and endpoint, which graftling never '
                                                     'reads or replaces.')
-            if selection.get('reasoning_effort') is not None:
-                raise AgentsError('invalid-reasoning-effort', 'agy acp offers no reasoning effort setting; '
-                                                              'choose a model instead.')
             if selection.get('model') is not None:
                 request['model'] = selection['model']
+            effort = selection.get('reasoning_effort')
+            if effort is not None:
+                model = request.get('model') or ''
+                named = next((level for level in EFFORTS if model.endswith('-' + level)), None)
+                if named not in (None, effort):
+                    raise AgentsError('invalid-reasoning-effort', f'Model {model!r} already names thinking level '
+                                                                  f'{named!r}, not {effort!r}.')
+                request['reasoning_effort'] = effort
             if selection.get('review') is not None:
                 request['review'] = deepcopy(dict(selection['review']))
         if workspace is not None:

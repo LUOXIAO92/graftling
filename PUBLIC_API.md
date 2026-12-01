@@ -1473,9 +1473,10 @@ the ends kept `held`, and the lines in `host.log`.
 `agy acp` process per execution, in its own process tree (a POSIX process group, a Windows
 job), with the working directory as `cwd`. It never reads, copies or forwards agy's login or
 any credential, and it serves no model endpoint: agy runs its own agent loop with its own
-login. The behaviour below is shown by stand-in tests (`tests/agy_acp_standin.py`); which
-protocol facts were also seen on a real `agy acp` is recorded in
-`docs/install/antigravity.md`.
+login. The behaviour below is shown by stand-in tests (`tests/agy_acp_standin.py`, shaped
+after a real `agy acp` 1.5.20 on macOS); the protocol facts that real `agy acp` showed to
+the probes in `tests/agy_acp_probe/` are listed in `docs/install/antigravity.md`. No
+graftling-managed child has yet run on a real `agy acp`.
 
 **Host settings.** `runtimes.antigravity` (Claude Code, Codex and Antigravity hosts) or the
 `antigravity` key (Pi and DSH host configurations) is an object with the optional keys
@@ -1514,8 +1515,11 @@ sees it and does not act as a host there (1.8).
 `antigravity`, `supported_efforts` `null`. A `create` `model` (or the host's default `model`)
 is switched to with `session/set_model`, else `session/set_config_option`; a model agy does
 not offer fails the run with `RUNTIME_MODEL_UNAVAILABLE`, never another model. Without one the
-child runs agy's current model, which `status` shows as `resolved_model`. `reasoning_effort`
-is refused with `invalid-reasoning-effort`. A `config.yml` connection for `antigravity` may set
+child runs agy's current model, which `status` shows as `resolved_model`. agy's model ids end
+with their thinking level (`-low`, `-medium`, `-high`, `-xhigh`). `reasoning_effort` sets agy's
+`thought_level` configuration option (`session/set_config_option`) after the model, and
+`resolved_model` names the id that then runs; a level agy does not offer fails the run, and a
+`model` whose id already ends with another level is refused with `invalid-reasoning-effort`. A `config.yml` connection for `antigravity` may set
 `models`, `review` and `pass_env`; `home`, `provider`, `base_url` or `api_key_env` is refused
 at `create` with `invalid-config`.
 
@@ -1526,9 +1530,12 @@ and message chunks as `assistant/message` reasoning and text blocks, source
 `tool_call` as `tool/call` (name: its title, arguments: its `rawInput`) and its final
 `tool_call_update` as `tool/result`; `turn/end` (`stop`, agy's other stop reasons, `aborted`
 for a cancelled turn, `error`). The `session/prompt` result's `usage`, when agy reports one,
-becomes the turn's last assistant message `usage`: `inputTokens` (agy's input less its cached
-reads), `cacheReadTokens`, `outputTokens`, and `cacheWriteTokens`, `reasoningTokens`
-(`thoughtTokens`), `totalTokens` when given; agy's own figures stay in `native.record`. Event
+becomes the turn's last assistant message `usage`, each figure under its v5 name:
+`inputTokens`, `cacheReadTokens` (`cachedReadTokens`), `cacheWriteTokens` (`cachedWriteTokens`),
+`outputTokens`, `reasoningTokens` (`thoughtTokens`) and `totalTokens`. agy reports input and
+cached reads disjoint (input, cached reads and output add up to `totalTokens`) and counts its
+thoughts inside output. agy's own figures stay in `native.record`. The model is the one
+graftling selected, as agy's `currentModelId` names it: agy's updates name no model. Event
 times are receipt times (`missing` says so).
 
 ## 2. Creating a child: Runtime, preset, model, reasoning effort
@@ -2597,7 +2604,7 @@ for the direct parent as above.
 | Codex | `approvals_reviewer`, default `auto_review` (Codex's own reviewer decides) | Sets `approvals_reviewer = "auto_review"` when the settings name no reviewer, and `features.exec_permission_approvals = true`. `approval_policy`, sandbox, permissions and network stay as supplied. With a connection's `review` (section 6): `approvals_reviewer = "user"`, so Codex hands each approval to the review plugin; `approval_policy = "never"` is refused with `invalid-config`, and a Session Codex reports as `never` ends `failed`, because no request would reach the reviewer |
 | Pi | Pi has no approval of its own; extension dialogs (`extension_ui_request`) are the requests | None. With a connection's `review` (section 6): the agents extension's `tool_call` hook, enabled by the owner for that execution; a reviewed Pi with no agents connection is refused with `ROLE_CONFIG_UNSUPPORTED` |
 | DSH | The `permission` profile patch, approval `ask`, for the chosen sandbox mode | The `sandbox-policy` and `permission` patches; `dsh/approval-request` is the request. With a connection's `review` (section 6): also the `agents-review` plugin row |
-| Antigravity (`agy acp`) | agy's own permission requests (`session/request_permission`); `--sandbox` when the host's `runtimes.antigravity.sandbox` is true | None. Each request is held for the parent (method `session/request_permission`, agy's `params` unchanged); a reply is `{"optionId": <an offered allow_once or reject option>}` or `{"outcome": "cancelled"}`; `allow_always` is refused with `authority-denied`. With a connection's `review` (section 6): the reviewer is asked first; `allow` selects agy's `allow_once` option, any other decision holds the request for the parent with `params.review` added |
+| Antigravity (`agy acp`) | agy's own permission requests (`session/request_permission`), which agy 1.5.20 sends for shell commands and MCP tool calls alike (options `allow`, kind `allow_once`, and `deny`, kind `reject_once`); `--sandbox` when the host's `runtimes.antigravity.sandbox` is true | None. Each request is held for the parent (method `session/request_permission`, agy's `params` unchanged); a reply is `{"optionId": <an offered option>}` or `{"outcome": "cancelled"}` (agy's reject option, else `cancelled`); an `allow_always` option is refused with `authority-denied`. With a connection's `review` (section 6): the reviewer is asked first; `allow` selects agy's `allow_once` option, except for a call agy asks to run outside its sandbox (`BypassSandbox`), which like any other decision is held for the parent with `params.review` added |
 
 **Claude's reported permission mode (578).** Claude Code reports the mode it
 actually runs under in its system init (`permissionMode`), after the

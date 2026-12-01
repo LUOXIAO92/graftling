@@ -126,7 +126,8 @@ def read_configuration(document: object) -> tuple[Path, dict]:
         raise ValueError('The Pi host configuration needs an absolute data root "root".')
     settings = {key: document.get(key, {}) for key in ('pi', 'claude', 'dsh')}
     settings['codex'] = document.get('codex')
-    settings['antigravity'] = document.get('antigravity')
+    if 'antigravity' in document:
+        settings['antigravity'] = document['antigravity']
     for key, value in settings.items():
         if value is not None and not isinstance(value, dict):
             raise ValueError(f'"{key}" must be an object of {key} settings.')

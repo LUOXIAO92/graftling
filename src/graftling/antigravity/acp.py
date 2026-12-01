@@ -379,6 +379,16 @@ class AntigravityExecution:
                 self.process.result('session/set_config_option',
                                     {'sessionId': self.session, 'configId': option, 'value': wanted})
             current = wanted
+        effort = self.request.get('reasoning_effort')
+        if effort:
+            levels = _config_values(result, 'thought_level')
+            if effort not in levels:
+                raise RuntimeAdapterError('RUNTIME_REQUEST_FAILED', f'agy offers thought_level {levels}, '
+                                                                    f'not reasoning_effort {effort!r}.')
+            self.process.result('session/set_config_option', {'sessionId': self.session,
+                                                                 'configId': 'thought_level', 'value': effort})
+            # agy names the model with its thinking level; keep the id that now runs.
+            current = _effort_model(current, effort, levels, models)
         self.model = current
         mode = self.request.get('mode')
         if mode:
@@ -424,7 +434,9 @@ class AntigravityExecution:
             tool = str((params.get('toolCall') or {}).get('title') or PERMISSION_METHOD)
             if self.review_record is not None:
                 self.review_record(tool, str(message['id']), decision)
-            option = _option(params, 'allow_once') if decision['decision'] == 'allow' else None
+            # Running outside agy's sandbox widens a native limit: only the parent may allow that.
+            widens = _bypasses_sandbox(params)
+            option = _option(params, 'allow_once') if decision['decision'] == 'allow' and not widens else None
             if option is not None:
                 self._answer(message['id'], {'outcome': {'outcome': 'selected', 'optionId': option}})
                 return
@@ -632,6 +644,30 @@ class AntigravityExecution:
 
         return AcpArchive(self.archive, self.session, cwd=self.request['worktree_path'],
                           execution=self.execution_id, extra_fields=self.extra_fields)
+
+
+def _config_values(result: Mapping[str, Any], category: str) -> list[str]:
+    """The values a ``configOptions`` entry of ``category`` offers."""
+    for option in result.get('configOptions') or []:
+        if isinstance(option, Mapping) and (option.get('category') == category or option.get('id') == category):
+            return [item.get('value') for item in option.get('options') or [] if isinstance(item, Mapping)]
+    return []
+
+
+def _effort_model(model: str | None, effort: str, levels: list[str], models: list[dict]) -> str | None:
+    """The offered model id for ``model`` at thinking level ``effort`` (agy ids end ``-<level>``)."""
+    if not model:
+        return model
+    family = next((model[:-len(level) - 1] for level in levels if model.endswith('-' + level)), model)
+    candidate = f'{family}-{effort}'
+    return candidate if candidate in [item['id'] for item in models] else model
+
+
+def _bypasses_sandbox(params: Mapping[str, Any]) -> bool:
+    """Whether agy asks to run this call outside its sandbox (``BypassSandbox``)."""
+    call = params.get('toolCall') if isinstance(params.get('toolCall'), Mapping) else {}
+    return any(isinstance(value, Mapping) and value.get('BypassSandbox') is True
+               for value in (call.get('rawInput'), call.get('args')))
 
 
 def _option(params: Mapping[str, Any], kind: str) -> str | None:

@@ -101,7 +101,9 @@ def read_configuration(document: object) -> tuple[Path, dict]:
     root = document.get('root')
     if not isinstance(root, str) or not Path(root).is_absolute():
         raise ValueError('The DSH host configuration needs an absolute data root "root".')
-    settings = {key: document.get(key) for key in ('dsh', 'claude', 'codex', 'pi', 'antigravity')}
+    settings = {key: document.get(key) for key in ('dsh', 'claude', 'codex', 'pi')}
+    if 'antigravity' in document:
+        settings['antigravity'] = document['antigravity']
     for key, value in settings.items():
         if value is not None and not isinstance(value, dict):
             raise ValueError(f'"{key}" must be an object of {key} settings.')

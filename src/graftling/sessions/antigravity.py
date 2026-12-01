@@ -3,9 +3,10 @@
 Each turn graftling runs becomes ``turn/start``, the prompt as ``user/message``, the agent's
 thought and message chunks as ``assistant/message`` (reasoning and text blocks), each tool
 call as ``tool/call`` and its final ``tool_call_update`` as ``tool/result``, and ``turn/end``.
-The model the turn ran on is the message source; the ``session/prompt`` result's token
-usage, when agy reports one, is the last assistant message's ``usage`` (input without cache,
-cache reads, output, reasoning and total) with agy's own figures kept under ``native``.
+The model the turn ran on (the one graftling selected, as agy's ``currentModelId`` names
+it) is the message source; the ``session/prompt`` result's token usage is the last assistant
+message's ``usage`` (input, cache reads, cache writes, output, reasoning, total) with agy's
+own figures kept under ``native``.
 Updates agy replays for ``session/load`` are already archived and are not collected again.
 ACP carries no native timestamps, so event times are graftling's receipt times (``missing``).
 """
@@ -48,19 +49,18 @@ def _text(content: Any) -> str:
 def split_usage(native: Mapping[str, Any]) -> dict | None:
     """Session v5 usage from an ACP ``usage`` object; ``None`` without input and output counts.
 
-    ACP's ``inputTokens`` counts cached reads too; v5 keeps input and cache disjoint, so
-    the cached reads are taken out of it.
+    agy 1.5.20 reports input and cached reads disjoint (input + cached reads + output =
+    ``totalTokens``; its ``thoughtTokens`` are part of output), as v5 keeps them, so each
+    figure is copied under its v5 name unchanged.
     """
     if not isinstance(native, Mapping):
         return None
     given, output = native.get('inputTokens'), native.get('outputTokens')
     if type(given) is not int or type(output) is not int or given < 0 or output < 0:
         return None
-    cached = native.get('cachedReadTokens')
-    cached = cached if type(cached) is int and 0 <= cached <= given else 0
-    usage = {'inputTokens': given - cached, 'outputTokens': output, 'cacheReadTokens': cached}
-    for source, target in (('cachedWriteTokens', 'cacheWriteTokens'), ('thoughtTokens', 'reasoningTokens'),
-                           ('totalTokens', 'totalTokens')):
+    usage = {'inputTokens': given, 'outputTokens': output}
+    for source, target in (('cachedReadTokens', 'cacheReadTokens'), ('cachedWriteTokens', 'cacheWriteTokens'),
+                           ('thoughtTokens', 'reasoningTokens'), ('totalTokens', 'totalTokens')):
         if type(native.get(source)) is int and native[source] >= 0:
             usage[target] = native[source]
     return usage
@@ -187,7 +187,8 @@ class AcpArchive:
                 calls[identity] = {'update': update, 'step': step}
                 arguments = update.get('rawInput', {})
                 add('tool/call', {'turn': number, 'step': step, 'callId': identity,
-                                  'name': str(update.get('title') or update.get('kind') or 'tool'),
+                                  'name': str(update.get('name') or update.get('title') or update.get('kind')
+                                              or 'tool'),
                                   'arguments': json.dumps(arguments, ensure_ascii=False)}, at, record=update)
                 step += 1
             elif kind == 'tool_call_update' and update.get('status') in ('completed', 'failed'):
