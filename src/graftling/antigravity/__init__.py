@@ -27,6 +27,7 @@ __getattr__ = _lazy_names({
     'remove_sidecar': ('graftling.antigravity.handshake', 'remove_sidecar'),
     'default_gemini_config_dir': ('graftling.antigravity.handshake', 'default_gemini_config_dir'),
     'AntigravityDriver': ('graftling.antigravity.driver', 'AntigravityDriver'),
+    'AntigravityExecution': ('graftling.antigravity.acp', 'AntigravityExecution'),
     'antigravity_child_driver': ('graftling.antigravity.driver', 'antigravity_child_driver'),
 })
 
@@ -34,4 +35,5 @@ __all__ = ['AntigravityCalls', 'verify_hook_caller', 'antigravity_plugin', 'tool
            'NoticePush', 'AgentapiHandshake', 'register_agentapi', 'run_sidecar', 'handshake_paths', 'sidecar_id',
            'sidecar_material', 'remove_sidecar', 'default_gemini_config_dir', 'lock_byte', 'executable_problem',
            'temporary_directories', 'registration_command', 'registration_interpreter', 'registration_script',
-           'remove_registration_script', 'AntigravityDriver', 'antigravity_child_driver']
+           'remove_registration_script', 'AntigravityDriver', 'AntigravityExecution',
+           'antigravity_child_driver']

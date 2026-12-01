@@ -31,6 +31,14 @@ The numbers in parentheses are the project's Task numbers.
   (`PUBLIC_API.md` 1.9). `reasoning_effort` sets agy's `thought_level`. Shown by stand-in
   tests shaped after the probed real `agy acp` 1.5.20; no managed child has run on a real
   `agy acp` yet.
+- A consumer can extend `antigravity` members as it does the other Runtimes (682):
+  `AntigravityExecution` is public, with `mcp_server`, `extra_tools` and the replaceable
+  `bind_connection()`, `connection_environment(address)`, `mcp_servers(address)`,
+  `archive_collector()` and `record_process(pid, outcome=None)`;
+  `AntigravityDriver(request, *, execution=, extra_tools=)` and
+  `antigravity_child_driver(..., execution=, extra_tools=)` run a consumer's execution
+  and serve its own tools beside `subagents`; `AntigravityDriver.prepare(..., settings=)`
+  sets one launch's `mode`, `sandbox` and `add_dirs` (`PUBLIC_API.md` 1.3, 1.9).
 
 ### Changed
 

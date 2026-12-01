@@ -619,7 +619,7 @@ with its own `__all__`:
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
-| `graftling.antigravity` | `AntigravityDriver`, `antigravity_child_driver` (unreleased, 678; 1.9); `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (0.13.0, 670; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir`, `executable_problem`, `temporary_directories`, `registration_command`, `registration_interpreter`, `registration_script`, `remove_registration_script` (0.13.0, 674; 1.8) |
+| `graftling.antigravity` | `AntigravityDriver`, `antigravity_child_driver` (unreleased, 678; 1.9); `AntigravityExecution` (unreleased, 682; 1.9); `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (0.13.0, 670; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir`, `executable_problem`, `temporary_directories`, `registration_command`, `registration_interpreter`, `registration_script`, `remove_registration_script` (0.13.0, 674; 1.8) |
 | `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `AcpArchive` (unreleased, 678; 1.9), `import_native`, `import_sqlite`, `verify_sqlite` |
 
 Session reading (since 466), the parts of `session_read` (1.2) for a host or a
@@ -664,6 +664,10 @@ underscore methods and attributes stay internal.
 | `PiExecution` | `archive_collector(header, native)` | the collector for a started Session, or `None` |
 | `PiExecution` | `record_process(pid, outcome=None)` | receives process facts |
 | `DshExecution` | `prepare_launch()` | the launch environment, with the profile written |
+| `AntigravityExecution` | `bind_connection()`, `connection_environment(address)` | a context manager giving the address (or `None`), and the variables that name it to the member's MCP server (unreleased, 682) |
+| `AntigravityExecution` | `mcp_servers(address)` | the ACP `mcpServers` list of `session/new` and `session/load` (unreleased, 682) |
+| `AntigravityExecution` | `archive_collector()` | the collector for the bound Session, or `None` (unreleased, 682) |
+| `AntigravityExecution` | `record_process(pid, outcome=None)` | receives process facts, after the driver recorded them for the Run (unreleased, 682) |
 
 A consumer may read and, before `run()`, set the attributes these classes
 declare without an underscore (for example `request`, `directory`, `archive`,
@@ -690,10 +694,13 @@ server), `agents_connection(..., extra_tools=)` (the same authenticated channel,
 with the tagged request `{"tool": name, "arguments": {...}}`),
 `CodexManagedExecution(..., extra_tools=)` and `CodexDriver(...,
 extra_tools=factory)` with `factory(run)` returning the pairs for that Agent's
-child. The owner lists them to the child's `python -m graftling.mcp` in
+child, and likewise `AntigravityDriver(request, *, execution=AntigravityExecution,
+extra_tools=factory)` and `antigravity_child_driver(settings, cwd, root=None, *,
+execution=, extra_tools=)` (unreleased, 682), which put the table on the
+execution's `extra_tools` before it runs. The owner lists them to the child's `python -m graftling.mcp` in
 `GRAFTLING_EXTRA_TOOLS` (JSON descriptors). Without extra tools nothing changes.
 `extra_tool_table(pairs)` (in `graftling.__all__`) returns the pairs by name, the
-form `PiExecution.extra_tools` holds, and raises `ValueError` for a malformed or
+form `PiExecution.extra_tools` and `AntigravityExecution.extra_tools` hold, and raises `ValueError` for a malformed or
 repeated entry or one named `subagents`.
 
 **A create's `tools` / `disallowed_tools` (551).** Each Runtime package publishes
@@ -705,14 +712,15 @@ into the launch request. Each raises `AgentsError` for an entry its Runtime cann
 express or that goes beyond the host's settings without authorization (section 2).
 
 **The child's server name (551).** `ClaudeExecution`, `CodexManagedExecution`,
-`DshExecution` and `PiExecution` declare `mcp_server` (default `graftling`): the
+`DshExecution`, `PiExecution` and `AntigravityExecution` (unreleased, 682) declare `mcp_server` (default `graftling`): the
 name an independent child's MCP server is registered under, so the child sees
 `mcp__<mcp_server>__subagents` and its extra tools likewise. A consumer subclass
 sets its own. Pi passes it to the child's extension as `GRAFTLING_MCP_SERVER`
 (only when it is not the default; `childServer(environment)` in
 `pi/extension.mjs` reads it, falling back to `graftling` for a malformed name).
 Codex writes the owner's whole entry under that name, replacing a captured
-server entry of the same name.
+server entry of the same name. Antigravity names the ACP `mcpServers` entry so,
+and agy shows its tools as `mcp_<mcp_server>_<tool>`.
 
 **`AgentControl` methods.** Besides `operate` (`bind`'s entry) a host may call
 `create`, `send`, `resume`, `interrupt`, `wait`, `requests`, `reply`,
@@ -1486,6 +1494,11 @@ check ask this agy too), `model` (the default model id), `mode` (an ACP session 
 every child of the host, applied with `session/set_mode`; `create` cannot choose one), `sandbox` (boolean: adds
 `--sandbox`) and `add_dirs` (absolute directories, each `--add-dir`). Another key, a wrong
 type, or a missing `agy` refuses the host's start (`invalid-config`, `runtime-unavailable`).
+A consumer whose own `prepare` chooses a role per launch passes that role's `mode`,
+`sandbox` and `add_dirs` as `AntigravityDriver.prepare(..., settings=)` (unreleased, 682):
+each key given replaces the host's for this launch only (`add_dirs` the whole list), checked
+by the same rules; another key or a wrong type is `invalid-config`. `AgentControl` itself
+never passes it, so a `create` still cannot choose them.
 
 **Lifecycle.** `initialize` (graftling offers no file system and no terminal: agy uses its
 own tools, and any other client method agy calls is answered `-32601`), then `session/new`
@@ -1504,6 +1517,16 @@ process tree.
 own channel), `GRAFTLING_NATIVE_RUNTIME=antigravity` and the member run marker. The channel
 accepts a call only from a process in the started `agy acp` tree, by the same kernel-PID
 check as every other Runtime (POSIX: a descendant; Windows: in its job).
+A consumer changes this through a subclass of `AntigravityExecution` (unreleased, 682),
+given as `AntigravityDriver(..., execution=)`: `mcp_server` names the entry,
+`bind_connection()` opens the channel (by default `agents_connection` with the
+execution's `extra_tools`), `connection_environment(address)` returns the variables that
+name it (by default `GRAFTLING_CONNECTION` and, with extra tools, `GRAFTLING_EXTRA_TOOLS`),
+and `mcp_servers(address)` builds the whole list, adding `GRAFTLING_NATIVE_RUNTIME` and the
+member run marker to `connection_environment`'s variables. The driver binds `archive`,
+`extra_fields`, `agent_call` and `parent_notice` before `run()`, and calls the execution's
+own `record_process` after recording each process fact for the Run; a subclass's
+`archive_collector()` may add header fields of its own.
 
 **Environment.** The child environment rule of 3.1 (so no `ANTIGRAVITY_*` variable), without
 any inherited `GRAFTLING_CONNECTION`, `AGENTS_CONNECTION` or installed consumer's

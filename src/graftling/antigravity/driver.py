@@ -4,10 +4,11 @@ from __future__ import annotations
 from copy import deepcopy
 from pathlib import Path
 import threading
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 from graftling import AgentsError, Caller, Run
 from graftling.control import within_workspace
+from graftling.extra_tools import ExtraTool, extra_tool_table
 from graftling.process_tree import tree_facts
 from graftling.runtime import RuntimeAdapterError
 from .acp import RPC_SECONDS, RUNTIME, AntigravityExecution, agy_executable
@@ -16,43 +17,77 @@ from .acp import RPC_SECONDS, RUNTIME, AntigravityExecution, agy_executable
 EFFORTS = ('low', 'medium', 'high', 'xhigh')
 # The keys of a host's ``runtimes.antigravity`` entry.
 SETTINGS = frozenset({'executable', 'model', 'mode', 'sandbox', 'add_dirs'})
+# The keys one launch (a consumer's role) may set over the host's: ``prepare(..., settings=)``.
+LAUNCH_SETTINGS = frozenset({'mode', 'sandbox', 'add_dirs'})
 # What a config.yml connection may set for this Runtime; agy keeps its own login and endpoint.
 REFUSED_CONNECTION_FIELDS = ('home', 'provider', 'base_url', 'api_key_env')
 
 
-def antigravity_child_driver(settings: Mapping[str, Any], cwd: Path, root: Path | None = None) -> 'AntigravityDriver':
+def _check_settings(settings: Any, allowed: frozenset, where: str) -> None:
+    """Refuse (``invalid-config``) settings no child could run with."""
+    if not isinstance(settings, Mapping):
+        raise AgentsError('invalid-config', f'{where} must be an object.')
+    unknown = sorted(set(settings) - allowed)
+    if unknown:
+        raise AgentsError('invalid-config', f'{where}: unknown keys {unknown}; allowed: {sorted(allowed)}.')
+    for field in ('executable', 'model', 'mode'):
+        if field in settings and (not isinstance(settings[field], str) or not settings[field]):
+            raise AgentsError('invalid-config', f'{where}.{field} must be a non-empty string.')
+    if 'sandbox' in settings and not isinstance(settings['sandbox'], bool):
+        raise AgentsError('invalid-config', f'{where}.sandbox must be true or false.')
+    add_dirs = settings.get('add_dirs', [])
+    if not isinstance(add_dirs, list) or not all(isinstance(item, str) and Path(item).is_absolute()
+                                                 for item in add_dirs):
+        raise AgentsError('invalid-config', f'{where}.add_dirs must list absolute directories.')
+
+
+def _arguments(sandbox: bool, add_dirs: Sequence[str]) -> list[str]:
+    """agy's ``--sandbox`` and ``--add-dir`` arguments."""
+    return [*(['--sandbox'] if sandbox else []), *[part for item in add_dirs for part in ('--add-dir', item)]]
+
+
+def _launch_arguments(arguments: Sequence[str], settings: Mapping[str, Any]) -> list[str]:
+    """``arguments`` with ``sandbox`` and ``add_dirs`` replaced by those ``settings`` gives."""
+    kept, sandbox, add_dirs = [], False, []
+    parts = iter(arguments)
+    for part in parts:
+        if part == '--sandbox':
+            sandbox = True
+        elif part == '--add-dir':
+            folder = next(parts, None)
+            if folder is not None:
+                add_dirs.append(folder)
+        else:
+            kept.append(part)
+    return [*kept, *_arguments(settings.get('sandbox', sandbox), settings.get('add_dirs', add_dirs))]
+
+
+def antigravity_child_driver(
+    settings: Mapping[str, Any],
+    cwd: Path,
+    root: Path | None = None,
+    *,
+    execution: Callable[..., AntigravityExecution] = AntigravityExecution,
+    extra_tools: Callable[[Run], Sequence[ExtraTool]] | None = None,
+) -> 'AntigravityDriver':
     """Build the driver from a host's ``runtimes.antigravity`` entry; refuse settings no child could run with.
 
     ``executable`` (default ``agy`` on PATH), ``model`` (a default model id agy offers),
     ``mode`` (an ACP session mode id), ``sandbox`` (boolean: ``agy acp --sandbox``) and
-    ``add_dirs`` (absolute directories: ``--add-dir``).
+    ``add_dirs`` (absolute directories: ``--add-dir``). ``execution`` and ``extra_tools``
+    go to :class:`AntigravityDriver`.
     """
-    if not isinstance(settings, Mapping):
-        raise AgentsError('invalid-config', 'runtimes.antigravity must be an object.')
-    unknown = sorted(set(settings) - SETTINGS)
-    if unknown:
-        raise AgentsError('invalid-config', f'runtimes.antigravity: unknown keys {unknown}; '
-                                            f'allowed: {sorted(SETTINGS)}.')
-    for field in ('executable', 'model', 'mode'):
-        if field in settings and (not isinstance(settings[field], str) or not settings[field]):
-            raise AgentsError('invalid-config', f'runtimes.antigravity.{field} must be a non-empty string.')
-    if 'sandbox' in settings and not isinstance(settings['sandbox'], bool):
-        raise AgentsError('invalid-config', 'runtimes.antigravity.sandbox must be true or false.')
-    add_dirs = settings.get('add_dirs', [])
-    if not isinstance(add_dirs, list) or not all(isinstance(item, str) and Path(item).is_absolute()
-                                                 for item in add_dirs):
-        raise AgentsError('invalid-config', 'runtimes.antigravity.add_dirs must list absolute directories.')
+    _check_settings(settings, SETTINGS, 'runtimes.antigravity')
     executable = agy_executable(settings.get('executable'))
     if executable is None:
         raise AgentsError('runtime-unavailable', 'agy was not found: install the Antigravity CLI or set '
                                                  'runtimes.antigravity.executable.')
-    arguments = [*(['--sandbox'] if settings.get('sandbox') else []),
-                 *[part for item in add_dirs for part in ('--add-dir', item)]]
+    arguments = _arguments(bool(settings.get('sandbox')), settings.get('add_dirs', []))
     request = {'executable': executable, 'worktree_path': str(Path(cwd).resolve()), 'arguments': arguments}
     for field in ('model', 'mode'):
         if field in settings:
             request[field] = settings[field]
-    return AntigravityDriver(request)
+    return AntigravityDriver(request, execution=execution, extra_tools=extra_tools)
 
 
 class AntigravityDriver:
@@ -60,18 +95,41 @@ class AntigravityDriver:
 
     supports_review = True
 
-    def __init__(self, request: Mapping[str, Any]) -> None:
-        """Keep a detached copy of the host's validated launch request."""
+    def __init__(
+        self,
+        request: Mapping[str, Any],
+        *,
+        execution: Callable[..., AntigravityExecution] = AntigravityExecution,
+        extra_tools: Callable[[Run], Sequence[ExtraTool]] | None = None,
+    ) -> None:
+        """Keep a detached copy of the host's validated launch request.
+
+        ``execution`` is the class each Run starts (a consumer's subclass of
+        :class:`AntigravityExecution`); ``extra_tools(run)`` returns the host's own
+        tools for that Agent's child, served beside ``subagents`` (:mod:`graftling.extra_tools`).
+        """
         self.request = deepcopy(dict(request))
+        self.execution = execution
+        self.extra_tools = extra_tools
         self.turns: dict[str, AntigravityExecution] = {}
         self.lock = threading.Lock()
 
     def prepare(self, runtime: str, caller: Caller, *, selection: Mapping[str, Any] | None = None,
-                workspace: Path | None = None) -> dict:
-        """Return the launch request: the host's, narrowed by ``workspace`` and the create's selection."""
+                workspace: Path | None = None, settings: Mapping[str, Any] | None = None) -> dict:
+        """Return the launch request: the host's, narrowed by ``workspace`` and the create's selection.
+
+        ``settings`` (a consumer's role) sets ``mode``, ``sandbox`` and ``add_dirs`` for this
+        launch over the host's, checked as ``runtimes.antigravity`` is.
+        """
         if runtime != RUNTIME:
             raise AgentsError('unsupported-runtime', 'AntigravityDriver only runs antigravity.')
         request = deepcopy(self.request)
+        if settings is not None:
+            _check_settings(settings, LAUNCH_SETTINGS, 'antigravity launch settings')
+            if 'mode' in settings:
+                request['mode'] = settings['mode']
+            if 'sandbox' in settings or 'add_dirs' in settings:
+                request['arguments'] = _launch_arguments(request.get('arguments') or (), settings)
         if selection is not None:
             connection = selection.get('settings') or {}
             given = [field for field in REFUSED_CONNECTION_FIELDS if connection.get(field)]
@@ -127,15 +185,25 @@ class AntigravityDriver:
         request = dict(run.settings['adapter_request'])
         if run.settings.get('pass_env'):
             request['pass_env'] = run.settings['pass_env']
-        turn = AntigravityExecution(request, prompt, run.directory, created, run.session)
+        turn = self.execution(request, prompt, run.directory, created, run.session)
         run.events.process(tool_marker=turn.member_marker)
         turn.archive = run.archive
         turn.extra_fields = run.extra_fields
         turn.agent_call = run.call
         turn.parent_notice = run.events.request
-        turn.record_process = lambda pid, outcome=None: (
-            run.events.process(runtime_pid=pid, **tree_facts(pid)) if outcome is None
-            else run.events.process(runtime_exit=outcome))
+        if self.extra_tools is not None:
+            turn.extra_tools = extra_tool_table(self.extra_tools(run))
+        own_record = turn.record_process
+
+        def record_process(pid: int, outcome: dict | None = None) -> None:
+            """Report process facts to this Run, then to the execution's own ``record_process``."""
+            if outcome is None:
+                run.events.process(runtime_pid=pid, **tree_facts(pid))
+            else:
+                run.events.process(runtime_exit=outcome)
+            own_record(pid, outcome)
+
+        turn.record_process = record_process
 
         def review_record(tool: str, request_id: str | None, decision: dict) -> None:
             """Keep the reviewer's decision beside the execution, without the tool input."""

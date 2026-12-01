@@ -305,7 +305,15 @@ class AntigravityExecution:
     next ``session/prompt`` of the same Session when that turn ends (ACP has no input
     into a running turn). ``terminate`` sends ``session/cancel``, answers every pending
     permission ``cancelled`` and keeps ownership until agy ends the turn and its process.
+
+    A consumer may subclass it (PUBLIC_API.md 1.3) and replace ``bind_connection``,
+    ``connection_environment``, ``mcp_servers``, ``archive_collector`` and
+    ``record_process``, and set ``mcp_server`` and ``extra_tools``.
     """
+
+    # The name of the member's MCP server in ``mcpServers``: agy names its tools
+    # ``mcp_<this>_<tool>``. A consumer serving its own entry sets ``mcp_server``.
+    mcp_server = MCP_SERVER
 
     def __init__(
         self,
@@ -341,18 +349,23 @@ class AntigravityExecution:
         self.extra_fields = None
         self.agent_call = None
         self.parent_notice: Callable[[dict], None] | None = None
-        self.record_process: Callable[..., None] = lambda pid, outcome=None: None
         self.review_record: Callable[[str, str | None, dict], None] | None = None
+        # The host's own tools served beside subagents on this member's channel, by
+        # name (graftling.extra_tools.extra_tool_table); none by default.
+        self.extra_tools: dict = {}
 
     @property
     def execution_id(self) -> str:
         """This execution's own id, known before agy starts."""
         return self._execution_id
 
+    def record_process(self, pid: int, outcome: dict | None = None) -> None:
+        """Receive owned process facts; the driver adds its own recording."""
+
     # -- launch ---------------------------------------------------------
 
     def bind_connection(self):
-        """Serve the existing agents connection to MCP servers inside this owned agy tree."""
+        """Serve the existing agents connection, with any extra tools, to MCP servers inside this agy tree."""
         if self.agent_call is None:
             return nullcontext(None)
         from graftling.connection import agents_connection
@@ -362,19 +375,25 @@ class AntigravityExecution:
             self.directory / 'mcp', self.agent_call,
             lambda pid: authenticate_process(self.process.proc if self.process else None, pid,
                                              self.process.tree if self.process else None),
-            files=Path(self.request['worktree_path']))
+            files=Path(self.request['worktree_path']),
+            extra_tools=list(self.extra_tools.values()))
+
+    def connection_environment(self, address: str) -> dict:
+        """The variables that name the connection ``address`` to the member's MCP server, and any extra tools."""
+        from graftling.connection import CONNECTION_ENV
+        from graftling.extra_tools import descriptor_environment
+
+        return {CONNECTION_ENV: address, **descriptor_environment(self.extra_tools)}
 
     def mcp_servers(self, address: str | None) -> list[dict]:
-        """This member's own graftling MCP server (stdio), carrying its own connection."""
+        """This member's own MCP server ``mcp_server`` (stdio ``graftling.mcp``), carrying its own connection."""
         if address is None:
             return []
-        from graftling.connection import CONNECTION_ENV
-
-        return [{'name': MCP_SERVER, 'command': str(Path(sys.executable).absolute()),
+        environment = {**self.connection_environment(address), 'GRAFTLING_NATIVE_RUNTIME': RUNTIME,
+                       MEMBER_RUN_ENV: self.member_marker}
+        return [{'name': self.mcp_server, 'command': str(Path(sys.executable).absolute()),
                  'args': ['-I', '-m', 'graftling.mcp'],
-                 'env': [{'name': CONNECTION_ENV, 'value': address},
-                         {'name': 'GRAFTLING_NATIVE_RUNTIME', 'value': RUNTIME},
-                         {'name': MEMBER_RUN_ENV, 'value': self.member_marker}]}]
+                 'env': [{'name': name, 'value': value} for name, value in environment.items()]}]
 
     def _choose_model(self, result: Mapping[str, Any]) -> None:
         """Run exactly the requested model (never another), else agy's current one."""
