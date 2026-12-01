@@ -391,6 +391,18 @@ def test_a_hook_run_from_a_tool_call_is_denied(standin) -> None:
     assert error_of(host.call(request))['code'] == 'authority-denied'
 
 
+@pytest.mark.parametrize('variable', ['GRAFTLING_MEMBER_RUN', 'GRAFTLING_CONNECTION'])
+def test_a_managed_childs_own_agy_steps_aside(standin, variable: str) -> None:
+    """A managed antigravity child (678) loads the project's plugin: its hook steps aside, associating nothing (680)."""
+    host = standin()
+    project, session, request = host.project, str(uuid.uuid4()), {'action': 'discover'}
+    decision = host.hook('PreToolUse', tool_event(session, request, workspace=str(project)), env={variable: 'x'})
+    assert decision == {'decision': 'allow'}
+    assert host.hook('SessionStart', {'conversationId': session, 'workspacePaths': [str(project)]},
+                     env={variable: 'x'}) == {}
+    assert error_of(host.call(request))['code'] == 'authority-denied'
+
+
 def test_the_host_refuses_a_tool_call_process_that_skips_the_hooks_own_check(standin) -> None:
     """A forged channel call from a tool-call process is refused by the host, which reads its environment."""
     require_posix('the host reads another process environment through KERN_PROCARGS2 or /proc; '

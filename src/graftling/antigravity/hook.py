@@ -86,6 +86,11 @@ def handle(event_name: str, event: object, config: dict, plugin: str, server: st
         # The host refuses such a caller too, where it can read the environment.
         reason = f'This hook command was not run by Antigravity itself: {refused}.'
         print(reason, file=sys.stderr)
+        if refused.endswith('runs under a managed child Agent'):
+            # A managed antigravity child (678) is an agy acp in the project, which loads the workspace plugin:
+            # that plugin serves the parent's host, not the child. Step aside as for a tool this hook does not
+            # target; the child's own MCP server judges its calls and agy's approval rules stay in force.
+            return quiet
         return {'decision': 'deny', 'reason': reason} if pre else {}
     session = event.get('conversationId')
     if event_name in ('SessionStart', 'PreInvocation'):

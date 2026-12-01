@@ -40,6 +40,13 @@ The numbers in parentheses are the project's Task numbers.
   and serve its own tools beside `subagents`; `AntigravityDriver.prepare(..., settings=)`
   sets one launch's `mode`, `sandbox` and `add_dirs` (`PUBLIC_API.md` 1.3, 1.9).
 
+### Fixed
+
+- A managed `antigravity` child's own `agy acp` loads the project's workspace plugin, whose hook denied every
+  `PreToolUse` there, so the child could not call its own MCP tools (680, found on real agy). In a
+  managed child that hook now steps aside with `{"decision": "allow"}`, as for a tool it does not target
+  (agy's approval rules stay in force); a hook run from a model's tool call is still denied.
+
 ### Changed
 
 - `antigravity` is no longer refused as a child Runtime: `create`, `models`, `config.yml`
