@@ -1,0 +1,810 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="600" viewBox="0 0 1040 600">
+  <rect width="1040" height="600" fill="#F8FAFC"/>
+  <rect x="0.5" y="0.5" width="1039" height="599" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+  <g><line x1="80" y1="74" x2="80" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="160" y1="74" x2="160" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="240" y1="74" x2="240" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="320" y1="74" x2="320" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="400" y1="74" x2="400" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="480" y1="74" x2="480" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="560" y1="74" x2="560" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="640" y1="74" x2="640" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="720" y1="74" x2="720" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="800" y1="74" x2="800" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="880" y1="74" x2="880" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="960" y1="74" x2="960" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="134" x2="1016" y2="134" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="214" x2="1016" y2="214" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="294" x2="1016" y2="294" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="374" x2="1016" y2="374" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="454" x2="1016" y2="454" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="534" x2="1016" y2="534" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/></g>
+
+  <style>
+      @keyframes showBeat0 {
+        0%, 0% { opacity: 1; }
+        0.00%, 14.99% { opacity: 1; }
+        15.00%, 100% { opacity: 0; }
+      }
+      .b0 { opacity: 1; animation: showBeat0 12s linear infinite; }
+
+
+      @keyframes showBeat1 {
+        0%, 14.99% { opacity: 0; }
+        15.00%, 30.99% { opacity: 1; }
+        31.00%, 100% { opacity: 0; }
+      }
+      .b1 { opacity: 0; animation: showBeat1 12s linear infinite; }
+
+
+      @keyframes showBeat2 {
+        0%, 30.99% { opacity: 0; }
+        31.00%, 46.99% { opacity: 1; }
+        47.00%, 100% { opacity: 0; }
+      }
+      .b2 { opacity: 0; animation: showBeat2 12s linear infinite; }
+
+
+      @keyframes showBeat3 {
+        0%, 46.99% { opacity: 0; }
+        47.00%, 61.99% { opacity: 1; }
+        62.00%, 100% { opacity: 0; }
+      }
+      .b3 { opacity: 0; animation: showBeat3 12s linear infinite; }
+
+
+      @keyframes showBeat4 {
+        0%, 61.99% { opacity: 0; }
+        62.00%, 74.99% { opacity: 1; }
+        75.00%, 100% { opacity: 0; }
+      }
+      .b4 { opacity: 0; animation: showBeat4 12s linear infinite; }
+
+
+      @keyframes showBeat5 {
+        0%, 74.99% { opacity: 0; }
+        75.00%, 99.99% { opacity: 1; }
+        100% { opacity: 1; }
+      }
+      .b5 { opacity: 0; animation: showBeat5 12s linear infinite; }
+
+
+    @media (prefers-reduced-motion: reduce) {
+      .beat { animation: none !important; opacity: 0 !important; }
+      .b5 { opacity: 1 !important; }
+    }
+  </style>
+<g class="beat b0"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Verified Ownership, Bidirectional Dialogue &amp; Permission Relay</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <rect x="36" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="56" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">1. Verified Caller Identity</text>
+      <text x="56" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Caller identity verified from owning host</text>
+
+      <rect x="54" y="170" width="264" height="156" rx="10" fill="#D1FAE5" stroke="#10B981" stroke-width="1.5"/>
+      <g>
+    <circle cx="74.0" cy="196.0" r="8.0" fill="#047857" fill-opacity="0.16" stroke="#047857" stroke-width="1.5"/>
+    <path d="M 70.6 196.2 L 73.2 198.7 L 77.7 193.4" fill="none" stroke="#047857" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+      <text x="90" y="201" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Host-Owned Process</text>
+      <text x="70" y="228" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">GRAFTLING_CONNECTION</text>
+      <text x="70" y="250" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Verified via owning host channel</text>
+      <text x="70" y="272" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Process ancestry / Runtime tree</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="288.0" width="174.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/>
+    <text x="157.0" y="303.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">parentage verified</text>
+  </g>
+
+      <rect x="54" y="346" width="264" height="198" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5" />
+      <g>
+    <circle cx="74.0" cy="372.0" r="8.0" fill="#B91C1C" fill-opacity="0.16" stroke="#B91C1C" stroke-width="1.5"/>
+    <path d="M 71.2 369.2 L 76.8 374.8 M 76.8 369.2 L 71.2 374.8" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+      <text x="90" y="377" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Plain Shell / Unattached MCP</text>
+      <text x="70" y="404" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">$ subagents '{"action":"discover"}'</text>
+      <text x="70" y="428" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Unowned caller rejected:</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="446.0" width="168.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#EF4444" stroke-width="1.2"/>
+    <text x="154.0" y="462.7" text-anchor="middle" fill="#B91C1C" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">authority-denied</text>
+  </g>
+      <text x="70" y="496" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Refuses unattached shells &amp; manual</text>
+      <text x="70" y="514" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">MCP clients (see Windows notes).</text>
+    </g>
+
+    <g>
+      <rect x="356" y="96" width="328" height="474" rx="14" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.6"/>
+      <text x="376" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">2. Dialogue &amp; Permission Relay</text>
+      <text x="376" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Relays native Runtime approvals to parent</text>
+
+      <!-- Parent Box (y=168..264) -->
+      <rect x="374" y="168" width="292" height="96" rx="10" fill="#F1F5F9" stroke="#3B82F6" stroke-width="1.4"/>
+      <text x="390" y="193" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Direct Parent Agent</text>
+      <text x="390" y="216" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">wait(agent, timeout_seconds)</text>
+      <text x="390" y="239" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Waits for turn end or child request</text>
+
+      <!-- Clear Uncovered Up & Down Arrows (y=266..322) -->
+      <line x1="504" y1="320" x2="504" y2="270" stroke="#64748B" stroke-width="2.2"/>
+      <path d="M 498 277 L 504 268 L 510 277" fill="none" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="378.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <text x="435.0" y="297.3" text-anchor="middle" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">ask / request</text>
+  </g>
+
+      <line x1="536" y1="268" x2="536" y2="318" stroke="#64748B" stroke-width="2.2"/>
+      <path d="M 530 311 L 536 320 L 542 311" fill="none" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="548.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <text x="605.0" y="297.3" text-anchor="middle" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">scoped reply</text>
+  </g>
+
+      <!-- Child Request Box (y=324..430) -->
+      <rect x="374" y="324" width="292" height="106" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="390" y="349" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Running Child Agent</text>
+      <text x="390" y="372" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">• ask_parent (decision | resources)</text>
+      <text x="390" y="393" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2">• Native approval -&gt; requests</text>
+      <text x="390" y="414" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.5">Holds until parent answers or times out</text>
+
+      <!-- Optional Review Plugin Box (y=444..548) -->
+      <rect x="374" y="444" width="292" height="102" rx="10" fill="#F1F5F9" stroke="#8B5CF6" stroke-width="1.3"/>
+      <text x="390" y="469" fill="#6D28D9" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700">Optional review Connection</text>
+      <text x="390" y="491" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Where native approval is unusable,</text>
+      <text x="390" y="510" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">checks a declared endpoint or script;</text>
+      <text x="390" y="529" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">reviewer key stays out of child env.</text>
+    </g>
+
+    <g>
+      <rect x="704" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="724" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">3. Bounded Stop &amp; Lifecycle</text>
+      <text x="724" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Explicit stop confirmation &amp; limits</text>
+
+      <rect x="722" y="170" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="738" y="197" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Interrupt &amp; Host Shutdown</text>
+      <text x="738" y="221" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">subagents: interrupt(agent)</text>
+      <text x="738" y="245" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Reports termination_confirmed</text>
+      <text x="738" y="266" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Host exit stops owned runs (10s cap)</text>
+      <text x="738" y="287" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Logs stop-unconfirmed if unverified</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="306.0" width="206.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="841.0" y="321.3" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">POSIX tree+marker / Win32 Job</text>
+  </g>
+
+      <rect x="722" y="366" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#10B981" stroke-width="1.3"/>
+      <text x="738" y="393" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Standby vs. Permanent Retire</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="408.0" width="92.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="784.0" y="422.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">standby</text>
+  </g>
+      <text x="840" y="423" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Continue anytime</text>
+      <text x="738" y="446" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">via send or resume</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="466.0" width="92.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <text x="784.0" y="480.5" text-anchor="middle" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">retire</text>
+  </g>
+      <text x="840" y="481" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Sets retired_at;</text>
+      <text x="738" y="505" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">blocks new turns while keeping</text>
+      <text x="738" y="523" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">record &amp; Session archive intact.</text>
+    </g>
+
+</g>
+<g class="beat b1"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Verified Ownership, Bidirectional Dialogue &amp; Permission Relay</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <rect x="36" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="56" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">1. Verified Caller Identity</text>
+      <text x="56" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Caller identity verified from owning host</text>
+
+      <rect x="54" y="170" width="264" height="156" rx="10" fill="#D1FAE5" stroke="#10B981" stroke-width="1.5"/>
+      <g>
+    <circle cx="74.0" cy="196.0" r="8.0" fill="#047857" fill-opacity="0.16" stroke="#047857" stroke-width="1.5"/>
+    <path d="M 70.6 196.2 L 73.2 198.7 L 77.7 193.4" fill="none" stroke="#047857" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+      <text x="90" y="201" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Host-Owned Process</text>
+      <text x="70" y="228" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">GRAFTLING_CONNECTION</text>
+      <text x="70" y="250" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Verified via owning host channel</text>
+      <text x="70" y="272" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Process ancestry / Runtime tree</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="288.0" width="174.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/>
+    <text x="157.0" y="303.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">parentage verified</text>
+  </g>
+
+      <rect x="54" y="346" width="264" height="198" rx="10" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <g>
+    <circle cx="74.0" cy="372.0" r="8.0" fill="#B91C1C" fill-opacity="0.16" stroke="#B91C1C" stroke-width="1.5"/>
+    <path d="M 71.2 369.2 L 76.8 374.8 M 76.8 369.2 L 71.2 374.8" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+      <text x="90" y="377" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Plain Shell / Unattached MCP</text>
+      <text x="70" y="404" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">$ subagents '{"action":"discover"}'</text>
+      <text x="70" y="428" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Unowned caller rejected:</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="446.0" width="168.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#EF4444" stroke-width="1.2"/>
+    <text x="154.0" y="462.7" text-anchor="middle" fill="#B91C1C" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">authority-denied</text>
+  </g>
+      <text x="70" y="496" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Refuses unattached shells &amp; manual</text>
+      <text x="70" y="514" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">MCP clients (see Windows notes).</text>
+    </g>
+
+    <g>
+      <rect x="356" y="96" width="328" height="474" rx="14" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.6"/>
+      <text x="376" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">2. Dialogue &amp; Permission Relay</text>
+      <text x="376" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Relays native Runtime approvals to parent</text>
+
+      <!-- Parent Box (y=168..264) -->
+      <rect x="374" y="168" width="292" height="96" rx="10" fill="#F1F5F9" stroke="#3B82F6" stroke-width="1.4"/>
+      <text x="390" y="193" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Direct Parent Agent</text>
+      <text x="390" y="216" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">wait(agent, timeout_seconds)</text>
+      <text x="390" y="239" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Waits for turn end or child request</text>
+
+      <!-- Clear Uncovered Up & Down Arrows (y=266..322) -->
+      <line x1="504" y1="320" x2="504" y2="270" stroke="#64748B" stroke-width="2.2"/>
+      <path d="M 498 277 L 504 268 L 510 277" fill="none" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="378.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <text x="435.0" y="297.3" text-anchor="middle" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">ask / request</text>
+  </g>
+
+      <line x1="536" y1="268" x2="536" y2="318" stroke="#64748B" stroke-width="2.2"/>
+      <path d="M 530 311 L 536 320 L 542 311" fill="none" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="548.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <text x="605.0" y="297.3" text-anchor="middle" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">scoped reply</text>
+  </g>
+
+      <!-- Child Request Box (y=324..430) -->
+      <rect x="374" y="324" width="292" height="106" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="390" y="349" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Running Child Agent</text>
+      <text x="390" y="372" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">• ask_parent (decision | resources)</text>
+      <text x="390" y="393" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2">• Native approval -&gt; requests</text>
+      <text x="390" y="414" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.5">Holds until parent answers or times out</text>
+
+      <!-- Optional Review Plugin Box (y=444..548) -->
+      <rect x="374" y="444" width="292" height="102" rx="10" fill="#F1F5F9" stroke="#8B5CF6" stroke-width="1.3"/>
+      <text x="390" y="469" fill="#6D28D9" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700">Optional review Connection</text>
+      <text x="390" y="491" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Where native approval is unusable,</text>
+      <text x="390" y="510" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">checks a declared endpoint or script;</text>
+      <text x="390" y="529" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">reviewer key stays out of child env.</text>
+    </g>
+
+    <g>
+      <rect x="704" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="724" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">3. Bounded Stop &amp; Lifecycle</text>
+      <text x="724" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Explicit stop confirmation &amp; limits</text>
+
+      <rect x="722" y="170" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="738" y="197" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Interrupt &amp; Host Shutdown</text>
+      <text x="738" y="221" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">subagents: interrupt(agent)</text>
+      <text x="738" y="245" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Reports termination_confirmed</text>
+      <text x="738" y="266" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Host exit stops owned runs (10s cap)</text>
+      <text x="738" y="287" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Logs stop-unconfirmed if unverified</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="306.0" width="206.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="841.0" y="321.3" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">POSIX tree+marker / Win32 Job</text>
+  </g>
+
+      <rect x="722" y="366" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#10B981" stroke-width="1.3"/>
+      <text x="738" y="393" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Standby vs. Permanent Retire</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="408.0" width="92.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="784.0" y="422.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">standby</text>
+  </g>
+      <text x="840" y="423" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Continue anytime</text>
+      <text x="738" y="446" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">via send or resume</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="466.0" width="92.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <text x="784.0" y="480.5" text-anchor="middle" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">retire</text>
+  </g>
+      <text x="840" y="481" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Sets retired_at;</text>
+      <text x="738" y="505" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">blocks new turns while keeping</text>
+      <text x="738" y="523" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">record &amp; Session archive intact.</text>
+    </g>
+
+</g>
+<g class="beat b2"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Verified Ownership, Bidirectional Dialogue &amp; Permission Relay</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <rect x="36" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="56" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">1. Verified Caller Identity</text>
+      <text x="56" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Caller identity verified from owning host</text>
+
+      <rect x="54" y="170" width="264" height="156" rx="10" fill="#D1FAE5" stroke="#10B981" stroke-width="1.5"/>
+      <g>
+    <circle cx="74.0" cy="196.0" r="8.0" fill="#047857" fill-opacity="0.16" stroke="#047857" stroke-width="1.5"/>
+    <path d="M 70.6 196.2 L 73.2 198.7 L 77.7 193.4" fill="none" stroke="#047857" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+      <text x="90" y="201" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Host-Owned Process</text>
+      <text x="70" y="228" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">GRAFTLING_CONNECTION</text>
+      <text x="70" y="250" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Verified via owning host channel</text>
+      <text x="70" y="272" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Process ancestry / Runtime tree</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="288.0" width="174.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/>
+    <text x="157.0" y="303.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">parentage verified</text>
+  </g>
+
+      <rect x="54" y="346" width="264" height="198" rx="10" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <g>
+    <circle cx="74.0" cy="372.0" r="8.0" fill="#B91C1C" fill-opacity="0.16" stroke="#B91C1C" stroke-width="1.5"/>
+    <path d="M 71.2 369.2 L 76.8 374.8 M 76.8 369.2 L 71.2 374.8" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+      <text x="90" y="377" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Plain Shell / Unattached MCP</text>
+      <text x="70" y="404" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">$ subagents '{"action":"discover"}'</text>
+      <text x="70" y="428" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Unowned caller rejected:</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="446.0" width="168.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#EF4444" stroke-width="1.2"/>
+    <text x="154.0" y="462.7" text-anchor="middle" fill="#B91C1C" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">authority-denied</text>
+  </g>
+      <text x="70" y="496" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Refuses unattached shells &amp; manual</text>
+      <text x="70" y="514" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">MCP clients (see Windows notes).</text>
+    </g>
+
+    <g>
+      <rect x="356" y="96" width="328" height="474" rx="14" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.6"/>
+      <text x="376" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">2. Dialogue &amp; Permission Relay</text>
+      <text x="376" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Relays native Runtime approvals to parent</text>
+
+      <!-- Parent Box (y=168..264) -->
+      <rect x="374" y="168" width="292" height="96" rx="10" fill="#F1F5F9" stroke="#3B82F6" stroke-width="1.4"/>
+      <text x="390" y="193" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Direct Parent Agent</text>
+      <text x="390" y="216" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">wait(agent, timeout_seconds)</text>
+      <text x="390" y="239" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">wait wakes early on child request!</text>
+
+      <!-- Clear Uncovered Up & Down Arrows (y=266..322) -->
+      <line x1="504" y1="320" x2="504" y2="270" stroke="#B45309" stroke-width="2.2"/>
+      <path d="M 498 277 L 504 268 L 510 277" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="378.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="435.0" y="297.3" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">ask / request</text>
+  </g>
+
+      <line x1="536" y1="268" x2="536" y2="318" stroke="#64748B" stroke-width="2.2"/>
+      <path d="M 530 311 L 536 320 L 542 311" fill="none" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="548.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <text x="605.0" y="297.3" text-anchor="middle" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">scoped reply</text>
+  </g>
+
+      <!-- Child Request Box (y=324..430) -->
+      <rect x="374" y="324" width="292" height="106" rx="10" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.4"/>
+      <text x="390" y="349" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Running Child Agent</text>
+      <text x="390" y="372" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">• ask_parent (decision | resources)</text>
+      <text x="390" y="393" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2">• Native approval -&gt; requests</text>
+      <text x="390" y="414" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.5">Holds until parent answers or times out</text>
+
+      <!-- Optional Review Plugin Box (y=444..548) -->
+      <rect x="374" y="444" width="292" height="102" rx="10" fill="#F1F5F9" stroke="#8B5CF6" stroke-width="1.3"/>
+      <text x="390" y="469" fill="#6D28D9" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700">Optional review Connection</text>
+      <text x="390" y="491" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Where native approval is unusable,</text>
+      <text x="390" y="510" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">checks a declared endpoint or script;</text>
+      <text x="390" y="529" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">reviewer key stays out of child env.</text>
+    </g>
+
+    <g>
+      <rect x="704" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="724" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">3. Bounded Stop &amp; Lifecycle</text>
+      <text x="724" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Explicit stop confirmation &amp; limits</text>
+
+      <rect x="722" y="170" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="738" y="197" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Interrupt &amp; Host Shutdown</text>
+      <text x="738" y="221" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">subagents: interrupt(agent)</text>
+      <text x="738" y="245" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Reports termination_confirmed</text>
+      <text x="738" y="266" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Host exit stops owned runs (10s cap)</text>
+      <text x="738" y="287" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Logs stop-unconfirmed if unverified</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="306.0" width="206.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="841.0" y="321.3" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">POSIX tree+marker / Win32 Job</text>
+  </g>
+
+      <rect x="722" y="366" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#10B981" stroke-width="1.3"/>
+      <text x="738" y="393" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Standby vs. Permanent Retire</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="408.0" width="92.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="784.0" y="422.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">standby</text>
+  </g>
+      <text x="840" y="423" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Continue anytime</text>
+      <text x="738" y="446" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">via send or resume</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="466.0" width="92.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <text x="784.0" y="480.5" text-anchor="middle" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">retire</text>
+  </g>
+      <text x="840" y="481" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Sets retired_at;</text>
+      <text x="738" y="505" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">blocks new turns while keeping</text>
+      <text x="738" y="523" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">record &amp; Session archive intact.</text>
+    </g>
+
+</g>
+<g class="beat b3"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Verified Ownership, Bidirectional Dialogue &amp; Permission Relay</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <rect x="36" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="56" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">1. Verified Caller Identity</text>
+      <text x="56" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Caller identity verified from owning host</text>
+
+      <rect x="54" y="170" width="264" height="156" rx="10" fill="#D1FAE5" stroke="#10B981" stroke-width="1.5"/>
+      <g>
+    <circle cx="74.0" cy="196.0" r="8.0" fill="#047857" fill-opacity="0.16" stroke="#047857" stroke-width="1.5"/>
+    <path d="M 70.6 196.2 L 73.2 198.7 L 77.7 193.4" fill="none" stroke="#047857" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+      <text x="90" y="201" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Host-Owned Process</text>
+      <text x="70" y="228" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">GRAFTLING_CONNECTION</text>
+      <text x="70" y="250" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Verified via owning host channel</text>
+      <text x="70" y="272" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Process ancestry / Runtime tree</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="288.0" width="174.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/>
+    <text x="157.0" y="303.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">parentage verified</text>
+  </g>
+
+      <rect x="54" y="346" width="264" height="198" rx="10" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <g>
+    <circle cx="74.0" cy="372.0" r="8.0" fill="#B91C1C" fill-opacity="0.16" stroke="#B91C1C" stroke-width="1.5"/>
+    <path d="M 71.2 369.2 L 76.8 374.8 M 76.8 369.2 L 71.2 374.8" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+      <text x="90" y="377" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Plain Shell / Unattached MCP</text>
+      <text x="70" y="404" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">$ subagents '{"action":"discover"}'</text>
+      <text x="70" y="428" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Unowned caller rejected:</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="446.0" width="168.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#EF4444" stroke-width="1.2"/>
+    <text x="154.0" y="462.7" text-anchor="middle" fill="#B91C1C" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">authority-denied</text>
+  </g>
+      <text x="70" y="496" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Refuses unattached shells &amp; manual</text>
+      <text x="70" y="514" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">MCP clients (see Windows notes).</text>
+    </g>
+
+    <g>
+      <rect x="356" y="96" width="328" height="474" rx="14" fill="#FFFFFF" stroke="#10B981" stroke-width="1.6"/>
+      <text x="376" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">2. Dialogue &amp; Permission Relay</text>
+      <text x="376" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Relays native Runtime approvals to parent</text>
+
+      <!-- Parent Box (y=168..264) -->
+      <rect x="374" y="168" width="292" height="96" rx="10" fill="#F1F5F9" stroke="#3B82F6" stroke-width="1.4"/>
+      <text x="390" y="193" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Direct Parent Agent</text>
+      <text x="390" y="216" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">reply(agent, request, response)</text>
+      <text x="390" y="239" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Answers once; wider grant refused!</text>
+
+      <!-- Clear Uncovered Up & Down Arrows (y=266..322) -->
+      <line x1="504" y1="320" x2="504" y2="270" stroke="#B45309" stroke-width="2.2"/>
+      <path d="M 498 277 L 504 268 L 510 277" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="378.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="435.0" y="297.3" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">ask / request</text>
+  </g>
+
+      <line x1="536" y1="268" x2="536" y2="318" stroke="#047857" stroke-width="2.2"/>
+      <path d="M 530 311 L 536 320 L 542 311" fill="none" stroke="#047857" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="548.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/>
+    <text x="605.0" y="297.3" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">scoped reply</text>
+  </g>
+
+      <!-- Child Request Box (y=324..430) -->
+      <rect x="374" y="324" width="292" height="106" rx="10" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.4"/>
+      <text x="390" y="349" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Running Child Agent</text>
+      <text x="390" y="372" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">• ask_parent (decision | resources)</text>
+      <text x="390" y="393" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2">• Native approval -&gt; requests</text>
+      <text x="390" y="414" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.5">Holds until parent answers or times out</text>
+
+      <!-- Optional Review Plugin Box (y=444..548) -->
+      <rect x="374" y="444" width="292" height="102" rx="10" fill="#F1F5F9" stroke="#8B5CF6" stroke-width="1.3"/>
+      <text x="390" y="469" fill="#6D28D9" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700">Optional review Connection</text>
+      <text x="390" y="491" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Where native approval is unusable,</text>
+      <text x="390" y="510" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">checks a declared endpoint or script;</text>
+      <text x="390" y="529" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">reviewer key stays out of child env.</text>
+    </g>
+
+    <g>
+      <rect x="704" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="724" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">3. Bounded Stop &amp; Lifecycle</text>
+      <text x="724" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Explicit stop confirmation &amp; limits</text>
+
+      <rect x="722" y="170" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="738" y="197" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Interrupt &amp; Host Shutdown</text>
+      <text x="738" y="221" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">subagents: interrupt(agent)</text>
+      <text x="738" y="245" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Reports termination_confirmed</text>
+      <text x="738" y="266" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Host exit stops owned runs (10s cap)</text>
+      <text x="738" y="287" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Logs stop-unconfirmed if unverified</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="306.0" width="206.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="841.0" y="321.3" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">POSIX tree+marker / Win32 Job</text>
+  </g>
+
+      <rect x="722" y="366" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#10B981" stroke-width="1.3"/>
+      <text x="738" y="393" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Standby vs. Permanent Retire</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="408.0" width="92.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="784.0" y="422.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">standby</text>
+  </g>
+      <text x="840" y="423" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Continue anytime</text>
+      <text x="738" y="446" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">via send or resume</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="466.0" width="92.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <text x="784.0" y="480.5" text-anchor="middle" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">retire</text>
+  </g>
+      <text x="840" y="481" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Sets retired_at;</text>
+      <text x="738" y="505" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">blocks new turns while keeping</text>
+      <text x="738" y="523" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">record &amp; Session archive intact.</text>
+    </g>
+
+</g>
+<g class="beat b4"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Verified Ownership, Bidirectional Dialogue &amp; Permission Relay</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <rect x="36" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="56" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">1. Verified Caller Identity</text>
+      <text x="56" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Caller identity verified from owning host</text>
+
+      <rect x="54" y="170" width="264" height="156" rx="10" fill="#D1FAE5" stroke="#10B981" stroke-width="1.5"/>
+      <g>
+    <circle cx="74.0" cy="196.0" r="8.0" fill="#047857" fill-opacity="0.16" stroke="#047857" stroke-width="1.5"/>
+    <path d="M 70.6 196.2 L 73.2 198.7 L 77.7 193.4" fill="none" stroke="#047857" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+      <text x="90" y="201" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Host-Owned Process</text>
+      <text x="70" y="228" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">GRAFTLING_CONNECTION</text>
+      <text x="70" y="250" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Verified via owning host channel</text>
+      <text x="70" y="272" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Process ancestry / Runtime tree</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="288.0" width="174.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/>
+    <text x="157.0" y="303.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">parentage verified</text>
+  </g>
+
+      <rect x="54" y="346" width="264" height="198" rx="10" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <g>
+    <circle cx="74.0" cy="372.0" r="8.0" fill="#B91C1C" fill-opacity="0.16" stroke="#B91C1C" stroke-width="1.5"/>
+    <path d="M 71.2 369.2 L 76.8 374.8 M 76.8 369.2 L 71.2 374.8" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+      <text x="90" y="377" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Plain Shell / Unattached MCP</text>
+      <text x="70" y="404" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">$ subagents '{"action":"discover"}'</text>
+      <text x="70" y="428" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Unowned caller rejected:</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="446.0" width="168.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#EF4444" stroke-width="1.2"/>
+    <text x="154.0" y="462.7" text-anchor="middle" fill="#B91C1C" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">authority-denied</text>
+  </g>
+      <text x="70" y="496" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Refuses unattached shells &amp; manual</text>
+      <text x="70" y="514" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">MCP clients (see Windows notes).</text>
+    </g>
+
+    <g>
+      <rect x="356" y="96" width="328" height="474" rx="14" fill="#FFFFFF" stroke="#10B981" stroke-width="1.6"/>
+      <text x="376" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">2. Dialogue &amp; Permission Relay</text>
+      <text x="376" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Relays native Runtime approvals to parent</text>
+
+      <!-- Parent Box (y=168..264) -->
+      <rect x="374" y="168" width="292" height="96" rx="10" fill="#F1F5F9" stroke="#3B82F6" stroke-width="1.4"/>
+      <text x="390" y="193" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Direct Parent Agent</text>
+      <text x="390" y="216" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">reply(agent, request, response)</text>
+      <text x="390" y="239" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Answers once; wider grant refused!</text>
+
+      <!-- Clear Uncovered Up & Down Arrows (y=266..322) -->
+      <line x1="504" y1="320" x2="504" y2="270" stroke="#B45309" stroke-width="2.2"/>
+      <path d="M 498 277 L 504 268 L 510 277" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="378.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="435.0" y="297.3" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">ask / request</text>
+  </g>
+
+      <line x1="536" y1="268" x2="536" y2="318" stroke="#047857" stroke-width="2.2"/>
+      <path d="M 530 311 L 536 320 L 542 311" fill="none" stroke="#047857" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="548.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/>
+    <text x="605.0" y="297.3" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">scoped reply</text>
+  </g>
+
+      <!-- Child Request Box (y=324..430) -->
+      <rect x="374" y="324" width="292" height="106" rx="10" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.4"/>
+      <text x="390" y="349" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Running Child Agent</text>
+      <text x="390" y="372" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">• ask_parent (decision | resources)</text>
+      <text x="390" y="393" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2">• Native approval -&gt; requests</text>
+      <text x="390" y="414" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.5">Holds until parent answers or times out</text>
+
+      <!-- Optional Review Plugin Box (y=444..548) -->
+      <rect x="374" y="444" width="292" height="102" rx="10" fill="#F1F5F9" stroke="#8B5CF6" stroke-width="1.3"/>
+      <text x="390" y="469" fill="#6D28D9" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700">Optional review Connection</text>
+      <text x="390" y="491" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Where native approval is unusable,</text>
+      <text x="390" y="510" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">checks a declared endpoint or script;</text>
+      <text x="390" y="529" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">reviewer key stays out of child env.</text>
+    </g>
+
+    <g>
+      <rect x="704" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="724" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">3. Bounded Stop &amp; Lifecycle</text>
+      <text x="724" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Explicit stop confirmation &amp; limits</text>
+
+      <rect x="722" y="170" width="264" height="178" rx="10" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.4"/>
+      <text x="738" y="197" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Interrupt &amp; Host Shutdown</text>
+      <text x="738" y="221" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">subagents: interrupt(agent)</text>
+      <text x="738" y="245" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Reports termination_confirmed</text>
+      <text x="738" y="266" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Host exit stops owned runs (10s cap)</text>
+      <text x="738" y="287" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Logs stop-unconfirmed if unverified</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="306.0" width="206.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="841.0" y="321.3" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">POSIX tree+marker / Win32 Job</text>
+  </g>
+
+      <rect x="722" y="366" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#10B981" stroke-width="1.3"/>
+      <text x="738" y="393" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Standby vs. Permanent Retire</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="408.0" width="92.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="784.0" y="422.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">standby</text>
+  </g>
+      <text x="840" y="423" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Continue anytime</text>
+      <text x="738" y="446" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">via send or resume</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="466.0" width="92.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <text x="784.0" y="480.5" text-anchor="middle" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">retire</text>
+  </g>
+      <text x="840" y="481" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Sets retired_at;</text>
+      <text x="738" y="505" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">blocks new turns while keeping</text>
+      <text x="738" y="523" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">record &amp; Session archive intact.</text>
+    </g>
+
+</g>
+<g class="beat b5"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Verified Ownership, Bidirectional Dialogue &amp; Permission Relay</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <rect x="36" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="56" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">1. Verified Caller Identity</text>
+      <text x="56" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Caller identity verified from owning host</text>
+
+      <rect x="54" y="170" width="264" height="156" rx="10" fill="#D1FAE5" stroke="#10B981" stroke-width="1.5"/>
+      <g>
+    <circle cx="74.0" cy="196.0" r="8.0" fill="#047857" fill-opacity="0.16" stroke="#047857" stroke-width="1.5"/>
+    <path d="M 70.6 196.2 L 73.2 198.7 L 77.7 193.4" fill="none" stroke="#047857" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+      <text x="90" y="201" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Host-Owned Process</text>
+      <text x="70" y="228" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">GRAFTLING_CONNECTION</text>
+      <text x="70" y="250" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Verified via owning host channel</text>
+      <text x="70" y="272" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Process ancestry / Runtime tree</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="288.0" width="174.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/>
+    <text x="157.0" y="303.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">parentage verified</text>
+  </g>
+
+      <rect x="54" y="346" width="264" height="198" rx="10" fill="#FEE2E2" stroke="#EF4444" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <g>
+    <circle cx="74.0" cy="372.0" r="8.0" fill="#B91C1C" fill-opacity="0.16" stroke="#B91C1C" stroke-width="1.5"/>
+    <path d="M 71.2 369.2 L 76.8 374.8 M 76.8 369.2 L 71.2 374.8" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+      <text x="90" y="377" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Plain Shell / Unattached MCP</text>
+      <text x="70" y="404" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">$ subagents '{"action":"discover"}'</text>
+      <text x="70" y="428" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Unowned caller rejected:</text>
+      <g opacity="1.00">
+    <rect x="70.0" y="446.0" width="168.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#EF4444" stroke-width="1.2"/>
+    <text x="154.0" y="462.7" text-anchor="middle" fill="#B91C1C" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">authority-denied</text>
+  </g>
+      <text x="70" y="496" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Refuses unattached shells &amp; manual</text>
+      <text x="70" y="514" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">MCP clients (see Windows notes).</text>
+    </g>
+
+    <g>
+      <rect x="356" y="96" width="328" height="474" rx="14" fill="#FFFFFF" stroke="#10B981" stroke-width="1.6"/>
+      <text x="376" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">2. Dialogue &amp; Permission Relay</text>
+      <text x="376" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Relays native Runtime approvals to parent</text>
+
+      <!-- Parent Box (y=168..264) -->
+      <rect x="374" y="168" width="292" height="96" rx="10" fill="#F1F5F9" stroke="#3B82F6" stroke-width="1.4"/>
+      <text x="390" y="193" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Direct Parent Agent</text>
+      <text x="390" y="216" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">reply(agent, request, response)</text>
+      <text x="390" y="239" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Answers once; wider grant refused!</text>
+
+      <!-- Clear Uncovered Up & Down Arrows (y=266..322) -->
+      <line x1="504" y1="320" x2="504" y2="270" stroke="#B45309" stroke-width="2.2"/>
+      <path d="M 498 277 L 504 268 L 510 277" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="378.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="435.0" y="297.3" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">ask / request</text>
+  </g>
+
+      <line x1="536" y1="268" x2="536" y2="318" stroke="#047857" stroke-width="2.2"/>
+      <path d="M 530 311 L 536 320 L 542 311" fill="none" stroke="#047857" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g opacity="1.00">
+    <rect x="548.0" y="283.0" width="114.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#10B981" stroke-width="1.2"/>
+    <text x="605.0" y="297.3" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">scoped reply</text>
+  </g>
+
+      <!-- Child Request Box (y=324..430) -->
+      <rect x="374" y="324" width="292" height="106" rx="10" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.4"/>
+      <text x="390" y="349" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Running Child Agent</text>
+      <text x="390" y="372" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">• ask_parent (decision | resources)</text>
+      <text x="390" y="393" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2">• Native approval -&gt; requests</text>
+      <text x="390" y="414" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.5">Holds until parent answers or times out</text>
+
+      <!-- Optional Review Plugin Box (y=444..548) -->
+      <rect x="374" y="444" width="292" height="102" rx="10" fill="#F1F5F9" stroke="#8B5CF6" stroke-width="1.3"/>
+      <text x="390" y="469" fill="#6D28D9" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" font-weight="700">Optional review Connection</text>
+      <text x="390" y="491" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Where native approval is unusable,</text>
+      <text x="390" y="510" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">checks a declared endpoint or script;</text>
+      <text x="390" y="529" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">reviewer key stays out of child env.</text>
+    </g>
+
+    <g>
+      <rect x="704" y="96" width="300" height="474" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/>
+      <text x="724" y="128" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="700">3. Bounded Stop &amp; Lifecycle</text>
+      <text x="724" y="150" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12">Explicit stop confirmation &amp; limits</text>
+
+      <rect x="722" y="170" width="264" height="178" rx="10" fill="#DBEAFE" stroke="#1D4ED8" stroke-width="1.4"/>
+      <text x="738" y="197" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Interrupt &amp; Host Shutdown</text>
+      <text x="738" y="221" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">subagents: interrupt(agent)</text>
+      <text x="738" y="245" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Reports termination_confirmed</text>
+      <text x="738" y="266" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Host exit stops owned runs (10s cap)</text>
+      <text x="738" y="287" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Logs stop-unconfirmed if unverified</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="306.0" width="206.0" height="24.0" rx="12.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="841.0" y="321.3" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.2" font-weight="700">POSIX tree+marker / Win32 Job</text>
+  </g>
+
+      <rect x="722" y="366" width="264" height="178" rx="10" fill="#F1F5F9" stroke="#10B981" stroke-width="1.3"/>
+      <text x="738" y="393" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.8" font-weight="700">Standby vs. Permanent Retire</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="408.0" width="92.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="784.0" y="422.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">standby</text>
+  </g>
+      <text x="840" y="423" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Continue anytime</text>
+      <text x="738" y="446" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4">via send or resume</text>
+      <g opacity="1.00">
+    <rect x="738.0" y="466.0" width="92.0" height="22.0" rx="11.0" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <text x="784.0" y="480.5" text-anchor="middle" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8" font-weight="700">retire</text>
+  </g>
+      <text x="840" y="481" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">Sets retired_at;</text>
+      <text x="738" y="505" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">blocks new turns while keeping</text>
+      <text x="738" y="523" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">record &amp; Session archive intact.</text>
+    </g>
+
+</g>
+</svg>

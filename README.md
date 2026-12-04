@@ -4,12 +4,81 @@
 
 Graftling lets a main Agent in Claude Code, Codex, Pi, DeepSeek Harness (DSH), or
 Google Antigravity start and control child Agents through a single tool: `subagents`.
-Each child runs on Claude Code, Codex, Pi, DSH, or Google Antigravity (`agy acp`) and keeps its own native Session there,
-with no project, Task, or Git repository required.
+Each child runs on Claude Code, Codex, Pi, DSH, or Google Antigravity (`agy acp`) and keeps its own native Session there.
 
 The `graftling` distribution installs the `graftling` Python package along with two
 commands, `subagents` and `subagents-mcp`. It is licensed under the
 [Apache License, Version 2.0](LICENSE).
+
+![Cross-Runtime hierarchical Agent trees through a single subagents tool](docs/assets/01-cross-runtime-tree-blueprint.svg)
+
+## How it works
+
+### Cross-Runtime Agent trees with stateful native Sessions
+
+Graftling exposes one progressive `subagents` envelope (`discover` ->
+`describe` -> `execute`) across five Runtimes. A parent can start children on
+configured Runtimes, continue a `standby` child in its existing native Session
+with `send` or `resume`, and let a child start and coordinate its own
+grandchildren—with notices and results routed strictly to each child's direct
+parent (see [Status and limits](docs/status-and-limits.md) for which host-child
+pairs and capabilities were observed on real hosts versus covered by automated
+tests).
+
+### Verified caller identity, `ask_parent` & permission relay
+
+Your main Agent runs inside a **host**—its Runtime with graftling attached. The host
+owns all child Agents and handles calls to `subagents`, while children report back to
+the parent that created them. Both the `subagents` command and the `subagents-mcp` server
+simply forward requests to the host that owns the calling process. If you run
+`subagents` from a plain shell or register `subagents-mcp` manually in another MCP
+client, every request fails with `authority-denied` (see [Windows](docs/windows.md)
+for platform-specific verification notes). Attaching a host is always the first
+step; the host registers the tool for you.
+
+Without a custom reviewer, Graftling relays a Runtime's native approval prompts
+to the direct parent: a running child
+can pause to ask its direct parent for a decision or resources via `ask_parent`
+(up to `timeout_seconds`),
+and native tool permission prompts wake `wait` early so the parent can inspect
+`requests` and answer once with `reply` (refusing any grant wider than
+requested)—or consult a declared [`review` connection](docs/configuration.md#review-connections)
+when native approval is unavailable, keeping the reviewer's key out of the
+child's environment. `interrupt` requests child stop and reports
+`termination_confirmed`, while host shutdown stops executions owned by that host
+process within a 10-second bound and reports any unverified stop as
+`stop-unconfirmed` ([details and limits](PUBLIC_API.md#4-parent-child-traffic),
+[real vs. test status](docs/status-and-limits.md)).
+
+![Verified host ownership, upward dialogue, permission relay, and bounded stop](docs/assets/02-hierarchy-and-approvals-blueprint.svg)
+
+### Optional Unified Session Trace — `session_read` & RL / OPD schema
+
+Setting `save_normalized_sessions: true` in `config.yml` writes executions into
+`<data root>/sessions/<sha256 of the Session ID>/session.jsonl` in **Session v5**
+format ([interface](PUBLIC_API.md#15-data-root-and-normalized-session-archive),
+[per-Runtime status](docs/status-and-limits.md)):
+
+- **Native order & authorized `session_read`**: preserves events in the
+  Runtime's recorded order (never re-sorted by outer notice timestamps),
+  `native` provenance, explicit `missing` reasons, fork prefix cuts, compaction
+  boundaries, disjoint uncached-input, cache-read, and cache-write token counts
+  (with `reasoningTokens` as a subset of `outputTokens`), and `encrypted`
+  blocks. Through `session_read`, a caller can slice or search its own archived
+  Session or those of its ancestors and descendants with credentials redacted.
+- **Validated schema for RL & On-Policy Distillation (OPD) observations**:
+  `graftling.sessions.protocol` defines and validates append-only `score`
+  events (`native`, `recomputed`, or `supplemented`), `logprobs` events
+  (`raw`, `sampled` with `temperature`/`topP`/`topK`, or `unspecified`, aligned
+  by zero-based `position`, `tokenId`, and UTF-8 byte `span`), `derived`
+  events (`supplemented` later-model hypotheses citing `context` events without
+  replacing `encrypted` blocks), and versioned `extra_fields` namespaces
+  (attached via `create`'s `extra_fields` or programmatic archive hooks).
+  Runtime collectors record the execution events, while external evaluators,
+  reward functions, or distillation pipelines can record `score`, `logprobs`,
+  and `derived` observations as protocol-validated Session v5 events.
+
+![Optional Unified Session v5 archive for session_read, RL, and On-Policy Distillation](docs/assets/03-unified-session-rl-opd-blueprint.svg)
 
 ## Runtime support
 
@@ -24,16 +93,6 @@ commands, `subagents` and `subagents-mcp`. It is licensed under the
 Not every host-and-child pair has been run with real Runtimes.
 [Status and limits](docs/status-and-limits.md) lists which capabilities were observed on a
 real host and which are covered only by tests.
-
-## How it works
-
-Your main Agent runs inside a **host**—its Runtime with graftling attached. The host
-owns all child Agents and handles calls to `subagents`, while children report back to
-the parent that created them. Both the `subagents` command and the `subagents-mcp` server
-simply forward requests to the host that owns the calling process. If you run
-`subagents` from a plain shell or register `subagents-mcp` manually in another MCP
-client, every request fails with `authority-denied`. Attaching a host is always the
-first step; the host registers the tool for you.
 
 ## Install
 
@@ -63,7 +122,7 @@ pointing at it; check your host guide for any extra upgrade steps.
 - `GRAFTLING_PYTHON` tells a host plugin which Python to run. The Claude Code marketplace
   plugin requires it, whereas the Pi and DSH plugins find their installation's Python
   automatically.
-- Packages that depend on graftling, such as GraphTraj, install it into their own
+- Packages that depend on graftling, such as [GraphTraj](https://github.com/LUOXIAO92/graphtraj), install it into their own
   environment. Use that environment's Python instead of installing graftling a second
   time.
 
@@ -120,11 +179,10 @@ processes started by the host can also send the same JSON payloads from the CLI,
 
 ## Configuration
 
-No configuration file is required: without one, every child inherits the host's settings
-and uses its Runtime's own login. When present, graftling reads one optional file,
-`config.yml`, in its data root and ignores all other products' configuration files. The
-data root defaults to `<project>/.agents-control`; to choose another directory for every
-host, set `GRAFTLING_DATA_ROOT` to an absolute path before starting the host.
+By default, every child inherits the host's settings and uses its Runtime's own
+login. To customize routing, presets, or archiving, add `config.yml` in the data
+root (`<project>/.agents-control` by default, or `GRAFTLING_DATA_ROOT` set to an
+absolute path before starting the host).
 
 Here is a minimal `config.yml` defining one connection and one preset:
 
@@ -143,7 +201,12 @@ presets:
 
 `create` can then select it with `{"runtime": "claude", "preset": "careful", ...}`. See
 [Configuration](docs/configuration.md) for each host's data root, connection rules, child
-environment filtering, presets, Session archiving, and reviewers.
+environment filtering, presets, Session archiving, and reviewers. When multi-week work
+also needs a local Task Graph, Task Worktrees, result acceptance and integration, and a
+Project Worldline, install [GraphTraj](https://github.com/LUOXIAO92/graphtraj), which
+already bundles Graftling in its own environment and host setup.
+
+![Default host setup, optional config.yml presets, or bundled inside GraphTraj](docs/assets/04-zero-config-to-presets-blueprint.svg)
 
 ## Core limits
 

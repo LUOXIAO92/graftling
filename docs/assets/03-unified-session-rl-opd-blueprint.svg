@@ -1,0 +1,682 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="600" viewBox="0 0 1040 600">
+  <rect width="1040" height="600" fill="#F8FAFC"/>
+  <rect x="0.5" y="0.5" width="1039" height="599" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+  <g><line x1="80" y1="74" x2="80" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="160" y1="74" x2="160" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="240" y1="74" x2="240" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="320" y1="74" x2="320" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="400" y1="74" x2="400" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="480" y1="74" x2="480" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="560" y1="74" x2="560" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="640" y1="74" x2="640" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="720" y1="74" x2="720" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="800" y1="74" x2="800" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="880" y1="74" x2="880" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="960" y1="74" x2="960" y2="584" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="134" x2="1016" y2="134" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="214" x2="1016" y2="214" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="294" x2="1016" y2="294" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="374" x2="1016" y2="374" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="454" x2="1016" y2="454" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/><line x1="24" y1="534" x2="1016" y2="534" stroke="#DCE4EE" stroke-width="1" stroke-opacity="0.27"/></g>
+
+  <style>
+      @keyframes showBeat0 {
+        0%, 0% { opacity: 1; }
+        0.00%, 14.99% { opacity: 1; }
+        15.00%, 100% { opacity: 0; }
+      }
+      .b0 { opacity: 1; animation: showBeat0 12s linear infinite; }
+
+
+      @keyframes showBeat1 {
+        0%, 14.99% { opacity: 0; }
+        15.00%, 30.99% { opacity: 1; }
+        31.00%, 100% { opacity: 0; }
+      }
+      .b1 { opacity: 0; animation: showBeat1 12s linear infinite; }
+
+
+      @keyframes showBeat2 {
+        0%, 30.99% { opacity: 0; }
+        31.00%, 46.99% { opacity: 1; }
+        47.00%, 100% { opacity: 0; }
+      }
+      .b2 { opacity: 0; animation: showBeat2 12s linear infinite; }
+
+
+      @keyframes showBeat3 {
+        0%, 46.99% { opacity: 0; }
+        47.00%, 61.99% { opacity: 1; }
+        62.00%, 100% { opacity: 0; }
+      }
+      .b3 { opacity: 0; animation: showBeat3 12s linear infinite; }
+
+
+      @keyframes showBeat4 {
+        0%, 61.99% { opacity: 0; }
+        62.00%, 74.99% { opacity: 1; }
+        75.00%, 100% { opacity: 0; }
+      }
+      .b4 { opacity: 0; animation: showBeat4 12s linear infinite; }
+
+
+      @keyframes showBeat5 {
+        0%, 74.99% { opacity: 0; }
+        75.00%, 99.99% { opacity: 1; }
+        100% { opacity: 1; }
+      }
+      .b5 { opacity: 0; animation: showBeat5 12s linear infinite; }
+
+
+    @media (prefers-reduced-motion: reduce) {
+      .beat { animation: none !important; opacity: 0 !important; }
+      .b5 { opacity: 1 !important; }
+    }
+  </style>
+<g class="beat b0"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Optional Unified Session Trace — Built for session_read, RL &amp; OPD</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <g opacity="1.00">
+    <rect x="44.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="98.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Claude Code</text>
+  </g><g opacity="1.00">
+    <rect x="160.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="214.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Codex</text>
+  </g><g opacity="1.00">
+    <rect x="276.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="330.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Pi</text>
+  </g><g opacity="1.00">
+    <rect x="392.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="446.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">DSH</text>
+  </g><g opacity="1.00">
+    <rect x="508.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="562.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Antigravity</text>
+  </g>
+      <path d="M 626 115 L 664 115" stroke="#047857" stroke-width="2.2"/>
+      <g opacity="1.00">
+    <rect x="668.0" y="100.0" width="336.0" height="30.0" rx="15.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="836.0" y="118.7" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">save_normalized_sessions: true</text>
+  </g>
+
+      <g opacity="0.35">
+        <rect x="36" y="142" width="968" height="42" rx="10" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.5"/>
+        <text x="520" y="168" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.8" font-weight="700">Session v5 JSONL -&gt; sessions/&lt;sha256 of Session ID&gt;/session.jsonl (events in native order)</text>
+      </g>
+    </g>
+
+    <g>
+      <rect x="36" y="200" width="462" height="370" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+      <text x="56" y="230" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">1. Native Order &amp; Authorized session_read</text>
+
+      <rect x="56" y="246" width="422" height="142" rx="10" fill="#F1F5F9" stroke="#CBD5E1"/>
+      <text x="72" y="270" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.2" font-weight="700">Recorded Provenance &amp; Disjoint Usage</text>
+      <text x="72" y="293" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Keeps Runtime's recorded message &amp; tool order</text>
+      <text x="72" y="314" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Fork cuts, compactions &amp; native/encrypted records</text>
+      <text x="72" y="335" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Disjoint input, cacheRead &amp; cacheWrite token counts</text>
+      <text x="72" y="356" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Redacts secret values before writing or reading</text>
+
+      <g opacity="0.6">
+            <rect x="56" y="402" width="422" height="150" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-dasharray="5 4"/>
+            <text x="267" y="482" text-anchor="middle" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.6">session_read ready once archive is written</text>
+          </g>
+    </g>
+
+    <g>
+      <rect x="522" y="200" width="482" height="370" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+      <text x="542" y="228" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">2. Protocol Schema for RL &amp; OPD Observations</text>
+      <text x="542" y="248" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Validated by protocol.py for external evaluators &amp; trainers</text>
+      <g opacity="0.22">
+        <rect x="542" y="266" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="275.0" width="108.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="610.0" y="289.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">score</text>
+  </g>
+        <text x="676" y="290" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Event / Attempt / Token Scores</text>
+        <text x="556" y="313" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">name, rule, value + source (native | recomputed | supplemented)</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="338" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="347.0" width="108.0" height="22.0" rx="11.0" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="610.0" y="361.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">logprobs</text>
+  </g>
+        <text x="676" y="362" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">raw | sampled | unspecified Logprobs</text>
+        <text x="556" y="385" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">temperature/topP/topK + 0-based position, tokenId &amp; UTF-8 span</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="410" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="419.0" width="108.0" height="22.0" rx="11.0" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.2"/>
+    <text x="610.0" y="433.5" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">derived</text>
+  </g>
+        <text x="676" y="434" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Supplemented Model Hypotheses</text>
+        <text x="556" y="457" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">source.kind=supplemented + context refs; keeps encrypted intact</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="482" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="491.0" width="108.0" height="22.0" rx="11.0" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="610.0" y="505.5" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">extra_fields</text>
+  </g>
+        <text x="676" y="506" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Namespaced Metadata (from create)</text>
+        <text x="556" y="529" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">extra_fields.my_eval = {&quot;version&quot;: 1, &quot;runId&quot;: &quot;...&quot;}</text>
+      </g>
+    </g>
+
+</g>
+<g class="beat b1"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Optional Unified Session Trace — Built for session_read, RL &amp; OPD</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <g opacity="1.00">
+    <rect x="44.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="98.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Claude Code</text>
+  </g><g opacity="1.00">
+    <rect x="160.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="214.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Codex</text>
+  </g><g opacity="1.00">
+    <rect x="276.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="330.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Pi</text>
+  </g><g opacity="1.00">
+    <rect x="392.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="446.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">DSH</text>
+  </g><g opacity="1.00">
+    <rect x="508.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="562.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Antigravity</text>
+  </g>
+      <path d="M 626 115 L 664 115" stroke="#047857" stroke-width="2.2"/>
+      <g opacity="1.00">
+    <rect x="668.0" y="100.0" width="336.0" height="30.0" rx="15.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="836.0" y="118.7" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">save_normalized_sessions: true</text>
+  </g>
+
+      <g opacity="1">
+        <rect x="36" y="142" width="968" height="42" rx="10" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.5"/>
+        <text x="520" y="168" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.8" font-weight="700">Session v5 JSONL -&gt; sessions/&lt;sha256 of Session ID&gt;/session.jsonl (events in native order)</text>
+      </g>
+    </g>
+
+    <g>
+      <rect x="36" y="200" width="462" height="370" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+      <text x="56" y="230" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">1. Native Order &amp; Authorized session_read</text>
+
+      <rect x="56" y="246" width="422" height="142" rx="10" fill="#F1F5F9" stroke="#CBD5E1"/>
+      <text x="72" y="270" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.2" font-weight="700">Recorded Provenance &amp; Disjoint Usage</text>
+      <text x="72" y="293" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Keeps Runtime's recorded message &amp; tool order</text>
+      <text x="72" y="314" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Fork cuts, compactions &amp; native/encrypted records</text>
+      <text x="72" y="335" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Disjoint input, cacheRead &amp; cacheWrite token counts</text>
+      <text x="72" y="356" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Redacts secret values before writing or reading</text>
+
+      <g opacity="0.6">
+            <rect x="56" y="402" width="422" height="150" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-dasharray="5 4"/>
+            <text x="267" y="482" text-anchor="middle" fill="#475569" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.6">session_read ready once archive is written</text>
+          </g>
+    </g>
+
+    <g>
+      <rect x="522" y="200" width="482" height="370" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+      <text x="542" y="228" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">2. Protocol Schema for RL &amp; OPD Observations</text>
+      <text x="542" y="248" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Validated by protocol.py for external evaluators &amp; trainers</text>
+      <g opacity="0.22">
+        <rect x="542" y="266" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="275.0" width="108.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="610.0" y="289.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">score</text>
+  </g>
+        <text x="676" y="290" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Event / Attempt / Token Scores</text>
+        <text x="556" y="313" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">name, rule, value + source (native | recomputed | supplemented)</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="338" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="347.0" width="108.0" height="22.0" rx="11.0" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="610.0" y="361.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">logprobs</text>
+  </g>
+        <text x="676" y="362" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">raw | sampled | unspecified Logprobs</text>
+        <text x="556" y="385" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">temperature/topP/topK + 0-based position, tokenId &amp; UTF-8 span</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="410" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="419.0" width="108.0" height="22.0" rx="11.0" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.2"/>
+    <text x="610.0" y="433.5" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">derived</text>
+  </g>
+        <text x="676" y="434" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Supplemented Model Hypotheses</text>
+        <text x="556" y="457" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">source.kind=supplemented + context refs; keeps encrypted intact</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="482" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="491.0" width="108.0" height="22.0" rx="11.0" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="610.0" y="505.5" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">extra_fields</text>
+  </g>
+        <text x="676" y="506" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Namespaced Metadata (from create)</text>
+        <text x="556" y="529" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">extra_fields.my_eval = {&quot;version&quot;: 1, &quot;runId&quot;: &quot;...&quot;}</text>
+      </g>
+    </g>
+
+</g>
+<g class="beat b2"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Optional Unified Session Trace — Built for session_read, RL &amp; OPD</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <g opacity="1.00">
+    <rect x="44.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="98.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Claude Code</text>
+  </g><g opacity="1.00">
+    <rect x="160.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="214.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Codex</text>
+  </g><g opacity="1.00">
+    <rect x="276.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="330.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Pi</text>
+  </g><g opacity="1.00">
+    <rect x="392.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="446.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">DSH</text>
+  </g><g opacity="1.00">
+    <rect x="508.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="562.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Antigravity</text>
+  </g>
+      <path d="M 626 115 L 664 115" stroke="#047857" stroke-width="2.2"/>
+      <g opacity="1.00">
+    <rect x="668.0" y="100.0" width="336.0" height="30.0" rx="15.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="836.0" y="118.7" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">save_normalized_sessions: true</text>
+  </g>
+
+      <g opacity="1">
+        <rect x="36" y="142" width="968" height="42" rx="10" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.5"/>
+        <text x="520" y="168" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.8" font-weight="700">Session v5 JSONL -&gt; sessions/&lt;sha256 of Session ID&gt;/session.jsonl (events in native order)</text>
+      </g>
+    </g>
+
+    <g>
+      <rect x="36" y="200" width="462" height="370" rx="14" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.5"/>
+      <text x="56" y="230" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">1. Native Order &amp; Authorized session_read</text>
+
+      <rect x="56" y="246" width="422" height="142" rx="10" fill="#F1F5F9" stroke="#CBD5E1"/>
+      <text x="72" y="270" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.2" font-weight="700">Recorded Provenance &amp; Disjoint Usage</text>
+      <text x="72" y="293" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Keeps Runtime's recorded message &amp; tool order</text>
+      <text x="72" y="314" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Fork cuts, compactions &amp; native/encrypted records</text>
+      <text x="72" y="335" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Disjoint input, cacheRead &amp; cacheWrite token counts</text>
+      <text x="72" y="356" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Redacts secret values before writing or reading</text>
+
+      <g>
+            <rect x="56" y="402" width="422" height="150" rx="10" fill="#0F172A" stroke="#3B82F6" stroke-width="1.3"/>
+            <text x="72" y="425" fill="#38BDF8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">Caller reads self, ancestor, or descendant:</text>
+            <text x="72" y="446" fill="#CBD5E1" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">{"action":"execute", "feature":"session_read",</text>
+            <text x="72" y="465" fill="#34D399" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10"> "arguments":{"agent":"verifier","content":"tools",</text>
+            <text x="72" y="484" fill="#34D399" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">              "start":-5,"search":"hypothesis"}}</text>
+            <text x="72" y="510" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.4">Bounded slices · outside_view hit counts · secrets redacted</text>
+          </g>
+    </g>
+
+    <g>
+      <rect x="522" y="200" width="482" height="370" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6"/>
+      <text x="542" y="228" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">2. Protocol Schema for RL &amp; OPD Observations</text>
+      <text x="542" y="248" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Validated by protocol.py for external evaluators &amp; trainers</text>
+      <g opacity="0.22">
+        <rect x="542" y="266" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="275.0" width="108.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="610.0" y="289.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">score</text>
+  </g>
+        <text x="676" y="290" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Event / Attempt / Token Scores</text>
+        <text x="556" y="313" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">name, rule, value + source (native | recomputed | supplemented)</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="338" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="347.0" width="108.0" height="22.0" rx="11.0" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="610.0" y="361.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">logprobs</text>
+  </g>
+        <text x="676" y="362" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">raw | sampled | unspecified Logprobs</text>
+        <text x="556" y="385" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">temperature/topP/topK + 0-based position, tokenId &amp; UTF-8 span</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="410" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="419.0" width="108.0" height="22.0" rx="11.0" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.2"/>
+    <text x="610.0" y="433.5" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">derived</text>
+  </g>
+        <text x="676" y="434" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Supplemented Model Hypotheses</text>
+        <text x="556" y="457" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">source.kind=supplemented + context refs; keeps encrypted intact</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="482" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="491.0" width="108.0" height="22.0" rx="11.0" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="610.0" y="505.5" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">extra_fields</text>
+  </g>
+        <text x="676" y="506" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Namespaced Metadata (from create)</text>
+        <text x="556" y="529" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">extra_fields.my_eval = {&quot;version&quot;: 1, &quot;runId&quot;: &quot;...&quot;}</text>
+      </g>
+    </g>
+
+</g>
+<g class="beat b3"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Optional Unified Session Trace — Built for session_read, RL &amp; OPD</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <g opacity="1.00">
+    <rect x="44.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="98.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Claude Code</text>
+  </g><g opacity="1.00">
+    <rect x="160.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="214.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Codex</text>
+  </g><g opacity="1.00">
+    <rect x="276.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="330.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Pi</text>
+  </g><g opacity="1.00">
+    <rect x="392.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="446.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">DSH</text>
+  </g><g opacity="1.00">
+    <rect x="508.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="562.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Antigravity</text>
+  </g>
+      <path d="M 626 115 L 664 115" stroke="#047857" stroke-width="2.2"/>
+      <g opacity="1.00">
+    <rect x="668.0" y="100.0" width="336.0" height="30.0" rx="15.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="836.0" y="118.7" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">save_normalized_sessions: true</text>
+  </g>
+
+      <g opacity="1">
+        <rect x="36" y="142" width="968" height="42" rx="10" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.5"/>
+        <text x="520" y="168" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.8" font-weight="700">Session v5 JSONL -&gt; sessions/&lt;sha256 of Session ID&gt;/session.jsonl (events in native order)</text>
+      </g>
+    </g>
+
+    <g>
+      <rect x="36" y="200" width="462" height="370" rx="14" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.5"/>
+      <text x="56" y="230" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">1. Native Order &amp; Authorized session_read</text>
+
+      <rect x="56" y="246" width="422" height="142" rx="10" fill="#F1F5F9" stroke="#CBD5E1"/>
+      <text x="72" y="270" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.2" font-weight="700">Recorded Provenance &amp; Disjoint Usage</text>
+      <text x="72" y="293" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Keeps Runtime's recorded message &amp; tool order</text>
+      <text x="72" y="314" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Fork cuts, compactions &amp; native/encrypted records</text>
+      <text x="72" y="335" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Disjoint input, cacheRead &amp; cacheWrite token counts</text>
+      <text x="72" y="356" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Redacts secret values before writing or reading</text>
+
+      <g>
+            <rect x="56" y="402" width="422" height="150" rx="10" fill="#0F172A" stroke="#3B82F6" stroke-width="1.3"/>
+            <text x="72" y="425" fill="#38BDF8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">Caller reads self, ancestor, or descendant:</text>
+            <text x="72" y="446" fill="#CBD5E1" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">{"action":"execute", "feature":"session_read",</text>
+            <text x="72" y="465" fill="#34D399" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10"> "arguments":{"agent":"verifier","content":"tools",</text>
+            <text x="72" y="484" fill="#34D399" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">              "start":-5,"search":"hypothesis"}}</text>
+            <text x="72" y="510" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.4">Bounded slices · outside_view hit counts · secrets redacted</text>
+          </g>
+    </g>
+
+    <g>
+      <rect x="522" y="200" width="482" height="370" rx="14" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.6"/>
+      <text x="542" y="228" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">2. Protocol Schema for RL &amp; OPD Observations</text>
+      <text x="542" y="248" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Validated by protocol.py for external evaluators &amp; trainers</text>
+      <g opacity="1">
+        <rect x="542" y="266" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#10B981" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="275.0" width="108.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="610.0" y="289.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">score</text>
+  </g>
+        <text x="676" y="290" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Event / Attempt / Token Scores</text>
+        <text x="556" y="313" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">name, rule, value + source (native | recomputed | supplemented)</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="338" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="347.0" width="108.0" height="22.0" rx="11.0" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="610.0" y="361.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">logprobs</text>
+  </g>
+        <text x="676" y="362" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">raw | sampled | unspecified Logprobs</text>
+        <text x="556" y="385" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">temperature/topP/topK + 0-based position, tokenId &amp; UTF-8 span</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="410" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="419.0" width="108.0" height="22.0" rx="11.0" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.2"/>
+    <text x="610.0" y="433.5" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">derived</text>
+  </g>
+        <text x="676" y="434" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Supplemented Model Hypotheses</text>
+        <text x="556" y="457" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">source.kind=supplemented + context refs; keeps encrypted intact</text>
+      </g><g opacity="0.22">
+        <rect x="542" y="482" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="491.0" width="108.0" height="22.0" rx="11.0" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="610.0" y="505.5" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">extra_fields</text>
+  </g>
+        <text x="676" y="506" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Namespaced Metadata (from create)</text>
+        <text x="556" y="529" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">extra_fields.my_eval = {&quot;version&quot;: 1, &quot;runId&quot;: &quot;...&quot;}</text>
+      </g>
+    </g>
+
+</g>
+<g class="beat b4"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Optional Unified Session Trace — Built for session_read, RL &amp; OPD</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <g opacity="1.00">
+    <rect x="44.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="98.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Claude Code</text>
+  </g><g opacity="1.00">
+    <rect x="160.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="214.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Codex</text>
+  </g><g opacity="1.00">
+    <rect x="276.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="330.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Pi</text>
+  </g><g opacity="1.00">
+    <rect x="392.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="446.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">DSH</text>
+  </g><g opacity="1.00">
+    <rect x="508.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="562.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Antigravity</text>
+  </g>
+      <path d="M 626 115 L 664 115" stroke="#047857" stroke-width="2.2"/>
+      <g opacity="1.00">
+    <rect x="668.0" y="100.0" width="336.0" height="30.0" rx="15.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="836.0" y="118.7" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">save_normalized_sessions: true</text>
+  </g>
+
+      <g opacity="1">
+        <rect x="36" y="142" width="968" height="42" rx="10" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.5"/>
+        <text x="520" y="168" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.8" font-weight="700">Session v5 JSONL -&gt; sessions/&lt;sha256 of Session ID&gt;/session.jsonl (events in native order)</text>
+      </g>
+    </g>
+
+    <g>
+      <rect x="36" y="200" width="462" height="370" rx="14" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.5"/>
+      <text x="56" y="230" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">1. Native Order &amp; Authorized session_read</text>
+
+      <rect x="56" y="246" width="422" height="142" rx="10" fill="#F1F5F9" stroke="#CBD5E1"/>
+      <text x="72" y="270" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.2" font-weight="700">Recorded Provenance &amp; Disjoint Usage</text>
+      <text x="72" y="293" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Keeps Runtime's recorded message &amp; tool order</text>
+      <text x="72" y="314" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Fork cuts, compactions &amp; native/encrypted records</text>
+      <text x="72" y="335" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Disjoint input, cacheRead &amp; cacheWrite token counts</text>
+      <text x="72" y="356" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Redacts secret values before writing or reading</text>
+
+      <g>
+            <rect x="56" y="402" width="422" height="150" rx="10" fill="#0F172A" stroke="#3B82F6" stroke-width="1.3"/>
+            <text x="72" y="425" fill="#38BDF8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">Caller reads self, ancestor, or descendant:</text>
+            <text x="72" y="446" fill="#CBD5E1" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">{"action":"execute", "feature":"session_read",</text>
+            <text x="72" y="465" fill="#34D399" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10"> "arguments":{"agent":"verifier","content":"tools",</text>
+            <text x="72" y="484" fill="#34D399" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">              "start":-5,"search":"hypothesis"}}</text>
+            <text x="72" y="510" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.4">Bounded slices · outside_view hit counts · secrets redacted</text>
+          </g>
+    </g>
+
+    <g>
+      <rect x="522" y="200" width="482" height="370" rx="14" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.6"/>
+      <text x="542" y="228" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">2. Protocol Schema for RL &amp; OPD Observations</text>
+      <text x="542" y="248" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Validated by protocol.py for external evaluators &amp; trainers</text>
+      <g opacity="1">
+        <rect x="542" y="266" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#10B981" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="275.0" width="108.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="610.0" y="289.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">score</text>
+  </g>
+        <text x="676" y="290" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Event / Attempt / Token Scores</text>
+        <text x="556" y="313" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">name, rule, value + source (native | recomputed | supplemented)</text>
+      </g><g opacity="1">
+        <rect x="542" y="338" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#3B82F6" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="347.0" width="108.0" height="22.0" rx="11.0" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="610.0" y="361.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">logprobs</text>
+  </g>
+        <text x="676" y="362" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">raw | sampled | unspecified Logprobs</text>
+        <text x="556" y="385" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">temperature/topP/topK + 0-based position, tokenId &amp; UTF-8 span</text>
+      </g><g opacity="1">
+        <rect x="542" y="410" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#8B5CF6" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="419.0" width="108.0" height="22.0" rx="11.0" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.2"/>
+    <text x="610.0" y="433.5" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">derived</text>
+  </g>
+        <text x="676" y="434" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Supplemented Model Hypotheses</text>
+        <text x="556" y="457" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">source.kind=supplemented + context refs; keeps encrypted intact</text>
+      </g><g opacity="1">
+        <rect x="542" y="482" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#F59E0B" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="491.0" width="108.0" height="22.0" rx="11.0" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="610.0" y="505.5" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">extra_fields</text>
+  </g>
+        <text x="676" y="506" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Namespaced Metadata (from create)</text>
+        <text x="556" y="529" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">extra_fields.my_eval = {&quot;version&quot;: 1, &quot;runId&quot;: &quot;...&quot;}</text>
+      </g>
+    </g>
+
+</g>
+<g class="beat b5"><!-- Header -->
+  <text x="36" y="47" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="21.5" font-weight="700" letter-spacing="-0.4">Optional Unified Session Trace — Built for session_read, RL &amp; OPD</text>
+  <g transform="translate(850, 24)">
+    <rect x="0" y="0" width="154" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" stroke-width="1.2"/>
+    <circle cx="18" cy="16" r="4.2" fill="#047857"/>
+    <circle cx="31" cy="10" r="3.4" fill="#1D4ED8"/>
+    <circle cx="31" cy="22" r="3.4" fill="#6D28D9"/>
+    <circle cx="42" cy="7" r="2.6" fill="#B45309"/>
+    <circle cx="42" cy="14" r="2.6" fill="#047857"/>
+    <path d="M 18 16 L 31 10 M 18 16 L 31 22 M 31 10 L 42 7 M 31 10 L 42 14" stroke="#64748B" stroke-width="1.3"/>
+    <text x="53" y="21" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2">Graftling</text>
+  </g>
+  <line x1="36" y1="72" x2="1004" y2="72" stroke="#CBD5E1" stroke-width="1"/>
+
+
+    <g>
+      <g opacity="1.00">
+    <rect x="44.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="98.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Claude Code</text>
+  </g><g opacity="1.00">
+    <rect x="160.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="214.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Codex</text>
+  </g><g opacity="1.00">
+    <rect x="276.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="330.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Pi</text>
+  </g><g opacity="1.00">
+    <rect x="392.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="446.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">DSH</text>
+  </g><g opacity="1.00">
+    <rect x="508.0" y="102.0" width="108.0" height="26.0" rx="13.0" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="562.0" y="118.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">Antigravity</text>
+  </g>
+      <path d="M 626 115 L 664 115" stroke="#047857" stroke-width="2.2"/>
+      <g opacity="1.00">
+    <rect x="668.0" y="100.0" width="336.0" height="30.0" rx="15.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="836.0" y="118.7" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.2" font-weight="700">save_normalized_sessions: true</text>
+  </g>
+
+      <g opacity="1">
+        <rect x="36" y="142" width="968" height="42" rx="10" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.5"/>
+        <text x="520" y="168" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.8" font-weight="700">Session v5 JSONL -&gt; sessions/&lt;sha256 of Session ID&gt;/session.jsonl (events in native order)</text>
+      </g>
+    </g>
+
+    <g>
+      <rect x="36" y="200" width="462" height="370" rx="14" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.5"/>
+      <text x="56" y="230" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">1. Native Order &amp; Authorized session_read</text>
+
+      <rect x="56" y="246" width="422" height="142" rx="10" fill="#F1F5F9" stroke="#CBD5E1"/>
+      <text x="72" y="270" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="13.2" font-weight="700">Recorded Provenance &amp; Disjoint Usage</text>
+      <text x="72" y="293" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Keeps Runtime's recorded message &amp; tool order</text>
+      <text x="72" y="314" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Fork cuts, compactions &amp; native/encrypted records</text>
+      <text x="72" y="335" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Disjoint input, cacheRead &amp; cacheWrite token counts</text>
+      <text x="72" y="356" fill="#1E293B" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.8">• Redacts secret values before writing or reading</text>
+
+      <g>
+            <rect x="56" y="402" width="422" height="150" rx="10" fill="#0F172A" stroke="#3B82F6" stroke-width="1.3"/>
+            <text x="72" y="425" fill="#38BDF8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10.4" font-weight="700">Caller reads self, ancestor, or descendant:</text>
+            <text x="72" y="446" fill="#CBD5E1" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">{"action":"execute", "feature":"session_read",</text>
+            <text x="72" y="465" fill="#34D399" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10"> "arguments":{"agent":"verifier","content":"tools",</text>
+            <text x="72" y="484" fill="#34D399" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="10">              "start":-5,"search":"hypothesis"}}</text>
+            <text x="72" y="510" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.4">Bounded slices · outside_view hit counts · secrets redacted</text>
+          </g>
+    </g>
+
+    <g>
+      <rect x="522" y="200" width="482" height="370" rx="14" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.6"/>
+      <text x="542" y="228" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="15.2" font-weight="700">2. Protocol Schema for RL &amp; OPD Observations</text>
+      <text x="542" y="248" fill="#475569" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="11.6">Validated by protocol.py for external evaluators &amp; trainers</text>
+      <g opacity="1">
+        <rect x="542" y="266" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#10B981" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="275.0" width="108.0" height="22.0" rx="11.0" fill="#D1FAE5" stroke="#10B981" stroke-width="1.2"/>
+    <text x="610.0" y="289.5" text-anchor="middle" fill="#047857" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">score</text>
+  </g>
+        <text x="676" y="290" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Event / Attempt / Token Scores</text>
+        <text x="556" y="313" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">name, rule, value + source (native | recomputed | supplemented)</text>
+      </g><g opacity="1">
+        <rect x="542" y="338" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#3B82F6" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="347.0" width="108.0" height="22.0" rx="11.0" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1.2"/>
+    <text x="610.0" y="361.5" text-anchor="middle" fill="#1D4ED8" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">logprobs</text>
+  </g>
+        <text x="676" y="362" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">raw | sampled | unspecified Logprobs</text>
+        <text x="556" y="385" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">temperature/topP/topK + 0-based position, tokenId &amp; UTF-8 span</text>
+      </g><g opacity="1">
+        <rect x="542" y="410" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#8B5CF6" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="419.0" width="108.0" height="22.0" rx="11.0" fill="#EDE9FE" stroke="#8B5CF6" stroke-width="1.2"/>
+    <text x="610.0" y="433.5" text-anchor="middle" fill="#6D28D9" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">derived</text>
+  </g>
+        <text x="676" y="434" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Supplemented Model Hypotheses</text>
+        <text x="556" y="457" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">source.kind=supplemented + context refs; keeps encrypted intact</text>
+      </g><g opacity="1">
+        <rect x="542" y="482" width="442" height="62" rx="10" fill="#F1F5F9" stroke="#F59E0B" stroke-width="1.3"/>
+        <g opacity="1.00">
+    <rect x="556.0" y="491.0" width="108.0" height="22.0" rx="11.0" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.2"/>
+    <text x="610.0" y="505.5" text-anchor="middle" fill="#B45309" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.6" font-weight="700">extra_fields</text>
+  </g>
+        <text x="676" y="506" fill="#0F172A" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif" font-size="12.8" font-weight="700">Namespaced Metadata (from create)</text>
+        <text x="556" y="529" fill="#1E293B" font-family="Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace" font-size="9.8">extra_fields.my_eval = {&quot;version&quot;: 1, &quot;runId&quot;: &quot;...&quot;}</text>
+      </g>
+    </g>
+
+</g>
+</svg>
