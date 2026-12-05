@@ -5,15 +5,34 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "graftling"
 dynamic = ["version"]
-description = "Independent native Agent control and optional native Session archives."
+description = "Runtime-agnostic hierarchical multi-Agent orchestration and optional Session v5 unified traces across coding Runtimes."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
+authors = [
+    { name = "LUOXIAO92", email = "89069722+LUOXIAO92@users.noreply.github.com" },
+]
+keywords = [
+    "multi-agent",
+    "subagents",
+    "mcp",
+    "acp",
+    "orchestration",
+    "session-trace",
+    "reinforcement-learning",
+]
 requires-python = ">=3.12"
 dependencies = [
     "PyYAML>=6,<7",
     "websockets>=15,<17",
 ]
+
+[project.urls]
+Homepage = "https://github.com/LUOXIAO92/graftling"
+Repository = "https://github.com/LUOXIAO92/graftling"
+Documentation = "https://github.com/LUOXIAO92/graftling#readme"
+Changelog = "https://github.com/LUOXIAO92/graftling/blob/main/CHANGELOG.md"
+Issues = "https://github.com/LUOXIAO92/graftling/issues"
 
 [project.scripts]
 subagents = "graftling.cli:main"
