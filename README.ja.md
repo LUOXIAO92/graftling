@@ -53,6 +53,20 @@ Graftling は 5 つのランタイムにわたり、段階的に機能を呼び�
 <a id="install"></a>
 ## インストール
 
+<a id="let-your-agent-install-and-attach-it"></a>
+### エージェントにインストールと接続を任せる
+
+Graftling は設定時にログイン情報や API キーを一切読み取らず、コピーも保存もしません（`config.yml` 内の `base_url` や `api_key_env` も任意のオーバーライド項目です）。あらかじめ Claude Code、Codex、Pi、DSH、または Antigravity 側でサインインやプロバイダ追加だけ済ませておけば、普段使っているエージェントに次のプロンプトを渡すだけでインストールとホスト接続を任せられます。
+
+```text
+https://github.com/LUOXIAO92/graftling（README.md と docs/install/ 内の現在のホスト向けガイド）を読み、
+`uv tool install --managed-python` で graftling をインストールし、このワークスペース向けにホスト連携を生成またはアタッチして、
+最後に私が手動で行うリロードやワークスペース信頼の確認ステップだけ教えてください。
+```
+
+<a id="manual-cli-steps"></a>
+### 手動での CLI 手順
+
 [uv](https://docs.astral.sh/uv/) を使い、GitHub から直接 graftling を 1 つインストールします（graftling は PyPI には公開されていません）。
 
 ```sh
@@ -115,7 +129,7 @@ Windows で利用する場合は、先に [Windows](docs/ja/windows.md) をお�
 <a id="configuration"></a>
 ## 設定
 
-デフォルトでは、すべての子エージェントはホストの設定を引き継ぎ、各ランタイム自身のログイン状態を使用します。ルーティング、プリセット、またはセッションのアーカイブをカスタマイズするには、データルート（デフォルトは `<project>/.agents-control`、またはホスト起動前に絶対パスを設定した `GRAFTLING_DATA_ROOT`）に `config.yml` を配置します。
+デフォルトでは、すべての子エージェントはホストの設定を引き継ぎ、各ランタイム自身のログイン状態を使用します。そのランタイム側ですでにサインインやプロバイダ追加を済ませていれば、キーを移し替えることなくそのまま呼び出せます（`base_url` や `api_key_env` は任意のオーバーライド項目であり、`config.yml` の作成自体もエージェントに任せられます）。ルーティング、プリセット、またはセッションのアーカイブをカスタマイズするには、データルート（デフォルトは `<project>/.agents-control`、またはホスト起動前に絶対パスを設定した `GRAFTLING_DATA_ROOT`）に `config.yml` を配置します。
 
 以下は、接続を 1 つとプリセットを 1 つ定義する最小限の `config.yml` です。
 

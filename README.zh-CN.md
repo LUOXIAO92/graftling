@@ -53,6 +53,20 @@ Graftling 横跨五种 Runtime 暴露统一的渐进式 `subagents` 调用信封
 <a id="install"></a>
 ## 安装
 
+<a id="let-your-agent-install-and-attach-it"></a>
+### 让你的 Agent 帮你完成安装与挂载
+
+Graftling 在配置全程绝不读取、复制或保存任何登录态与密钥——就连 `config.yml` 里的 `base_url` 和 `api_key_env` 也只是可选覆盖项。只要你先在 Claude Code、Codex、Pi、DSH 或 Antigravity 中完成日常登录或手动添好供应商，就可以直接把下面这段话发给你当前正在用的 Agent，由它自动完成安装与宿主接线：
+
+```text
+请阅读 https://github.com/LUOXIAO92/graftling（README.md 及 docs/install/ 下对应我当前宿主的指南），
+使用 `uv tool install --managed-python` 安装 graftling，为当前工作区生成或挂载宿主配置，
+并告诉我最后仅需我本人执行的重载或工作区信任确认步骤。
+```
+
+<a id="manual-cli-steps"></a>
+### 手动命令行步骤
+
 使用 [uv](https://docs.astral.sh/uv/) 直接从 GitHub 一次性安装 graftling（graftling 未发布至 PyPI）：
 
 ```sh
@@ -115,7 +129,7 @@ AGENTS_PYTHON="$(uv tool dir)/graftling/bin/python"
 <a id="configuration"></a>
 ## 配置
 
-默认情况下，所有子 Agent 直接继承宿主设置并沿用对应 Runtime 自身的登录态。如需自定义路由、预设（presets）或会话归档，可在数据根目录下新建 `config.yml`（默认路径为 `<project>/.agents-control`，也可在启动宿主前将环境变量 `GRAFTLING_DATA_ROOT` 设为绝对路径）。
+默认情况下，所有子 Agent 直接继承宿主设置并沿用对应 Runtime 自身的登录态——只要你已在该 Runtime 内完成登录或添加好供应商，子 Agent 即可直接调用，无需搬运密钥（`base_url` 与 `api_key_env` 均为可选覆盖项，你也可以直接让 Agent 帮你编写 `config.yml`）。如需自定义路由、预设（presets）或会话归档，可在数据根目录下新建 `config.yml`（默认路径为 `<project>/.agents-control`，也可在启动宿主前将环境变量 `GRAFTLING_DATA_ROOT` 设为绝对路径）。
 
 下面是一份定义了单个连接与单个预设的最小 `config.yml`：
 

@@ -98,6 +98,21 @@ real host and which are covered only by tests.
 
 ## Install
 
+### Let your Agent install and attach it
+
+Graftling never reads, copies, or stores logins or API keys—even `base_url` and
+`api_key_env` in `config.yml` are optional overrides. Once you have signed in
+or added providers inside Claude Code, Codex, Pi, DSH, or Antigravity yourself,
+you can hand setup directly to your existing Agent:
+
+```text
+Read https://github.com/LUOXIAO92/graftling (README.md and docs/install/ for my current host).
+Install graftling with `uv tool install --managed-python`, generate or attach the host integration
+for this workspace, and tell me the single reload or workspace-trust step left for me to confirm.
+```
+
+### Manual CLI steps
+
 Install graftling once with [uv](https://docs.astral.sh/uv/) directly from GitHub
 (graftling is not on PyPI):
 
@@ -182,8 +197,11 @@ processes started by the host can also send the same JSON payloads from the CLI,
 ## Configuration
 
 By default, every child inherits the host's settings and uses its Runtime's own
-login. To customize routing, presets, or archiving, add `config.yml` in the data
-root (`<project>/.agents-control` by default, or `GRAFTLING_DATA_ROOT` set to an
+login—once you have signed in or added a provider inside that Runtime, children
+call it directly without copying keys (`base_url` and `api_key_env` are optional
+overrides, and your Agent can also draft `config.yml` for you). To customize
+routing, presets, or archiving, add `config.yml` in the data root
+(`<project>/.agents-control` by default, or `GRAFTLING_DATA_ROOT` set to an
 absolute path before starting the host).
 
 Here is a minimal `config.yml` defining one connection and one preset:
