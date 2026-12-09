@@ -13,6 +13,16 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## 0.14.2 (compatible)
+
+### Fixed
+
+- Claude Code child sandbox: `sandbox.filesystem.allowRead` now lists the interpreter's
+  `sys.base_prefix` (and a legacy `sys.real_prefix`) after `sys.prefix`, resolved and
+  without repeats. A host run from a venv or a `uv tool` environment keeps its standard
+  library outside `sys.prefix`, so a Python started inside the child's sandbox could not
+  read modules such as `encodings`. `denyRead` is unchanged.
+
 ## 0.14.1 (compatible)
 
 ### Fixed

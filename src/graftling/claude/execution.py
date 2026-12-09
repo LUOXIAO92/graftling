@@ -239,6 +239,16 @@ def probe_default_tools(executable: str, version: object, model: str, permission
         return list(tools)
 
 
+def interpreter_prefixes() -> list[str]:
+    """This interpreter's prefixes, resolved and without repeats, for the child's sandbox reads.
+
+    A venv or ``uv tool`` environment's ``sys.prefix`` holds no standard library; the
+    sandboxed child's Python also reads ``sys.base_prefix`` (and a legacy ``real_prefix``).
+    """
+    found = [sys.prefix, sys.base_prefix, getattr(sys, 'real_prefix', None)]
+    return list(dict.fromkeys(str(Path(prefix).resolve()) for prefix in found if prefix))
+
+
 class ClaudeExecution:
     """Keep native permissions, registration and terminal evidence on one pipe."""
 
@@ -438,7 +448,7 @@ class ClaudeExecution:
                 'autoAllowBashIfSandboxed': False, 'excludedCommands': [],
                 'filesystem': {
                     'denyRead': [str(home), str(self.directory.parent.parent)],
-                    'allowRead': [*resources, *([address] if address else []), str(Path(sys.prefix).resolve())],
+                    'allowRead': [*resources, *([address] if address else []), *interpreter_prefixes()],
                     'allowWrite': [address] if address else [],
                     'denyWrite': [*denied, *([str(cwd)] if readonly else [])],
                 },

@@ -2994,6 +2994,10 @@ Consumers must ignore result fields and archive fields they do not know.
 
 Recorded classifications:
 
+- 0.14.2 is compatible (patch release): a Claude Code child's sandbox may also read the
+  host interpreter's `sys.base_prefix` (and `sys.real_prefix` when set), so a Python started
+  in it from a venv or `uv tool` host finds its standard library. No interface changes; a
+  GraphTraj on 0.14.x keeps `graftling>=0.14.0,<0.15`.
 - 0.14.1 is compatible (patch release): the Claude Code host's plugin module associates a
   call at `tool.run` instead of `tool.check` and names every argument of it, so a call with
   `arguments_file` is served; `configuration --claude` became optional and repeatable,
