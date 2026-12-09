@@ -127,12 +127,13 @@ const host = {
 await handlers.get('session.start')(host, {}, async () => 'started');
 const decided = await handlers.get(`tool.check:${process.argv[3]}`)(host, {input: {action: 'discover'}},
   async () => ({decision: 'allow'}));
-console.log(JSON.stringify({run: runs[0] ?? null, decided}));
+const ran = await handlers.get(`tool.run:${process.argv[3]}`)(host, {action: 'discover'}, async () => ({}));
+console.log(JSON.stringify({run: runs[0] ?? null, decided, ran}));
 '''
 
 
 def mod_context(module: Path, environment: dict, tool: str, cwd: Path) -> dict:
-    """Run ``module``'s permission check once with ``environment``; return its context argv and decision."""
+    """Run ``module``'s permission check and the call once with ``environment``; return its context argv and decisions."""
     if not shutil.which('node'):
         pytest.skip('Node is required')
     result = subprocess.run(['node', '--input-type=module', '-e', MOD, module.as_uri(), json.dumps(environment),
@@ -178,9 +179,9 @@ def test_mod_starts_a_windows_venvs_base_interpreter(tmp_path: Path) -> None:
     # A venv whose base interpreter is missing: one line, and no process.
     (base / 'python.exe').unlink()
     found = mod_context(module, settings(python, OS='Windows_NT'), tool, tmp_path)
-    assert found['run'] is None and found['decided']['decision'] == 'deny'
-    assert 'pyvenv.cfg names no base interpreter' in found['decided']['reason']
-    assert '\n' not in found['decided']['reason']
+    assert found['run'] is None and found['decided'] == {'decision': 'allow'}
+    assert 'pyvenv.cfg names no base interpreter' in found['ran']['deny']
+    assert '\n' not in found['ran']['deny']
 
 
 # --- The host's direct parent ----------------------------------------------------------------
@@ -206,9 +207,9 @@ def test_host_refuses_a_parent_that_is_not_the_selected_claude(tmp_path: Path) -
                           encoding='utf-8', timeout=60)
     assert host.returncode == 0
     facts = json.loads(re.search(r'\{.*\}', host.stderr).group(0))
-    assert 'launched directly by the selected Claude CLI' in host.stderr
+    assert 'but it accepts only a direct parent that is one of these Claude Code executables' in host.stderr and 'configuration --project' in host.stderr
     assert facts['parent_pid'] == os.getpid() and facts['stage'] == 'serve'
-    assert Path(facts['expected_executable']) == other_executable()
+    assert [Path(path) for path in facts['allowed_executables']] == [other_executable()]
     assert not channel.exists()
 
 
@@ -342,4 +343,4 @@ def test_generated_plugin_host_serves_one_call_and_ends_at_stdin_eof(tmp_path: P
                                   str(project / '.agents-control' / 'claude-host.json')],
                                  cwd=project, env=environment, input='', capture_output=True, text=True, timeout=60)
         facts = json.loads(re.search(r'\{.*\}', refused.stderr).group(0))
-        assert Path(facts['observed_executable']) == python and Path(facts['expected_executable']) == standin
+        assert Path(facts['observed_executable']) == python and [Path(path) for path in facts['allowed_executables']] == [standin]

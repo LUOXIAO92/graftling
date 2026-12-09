@@ -234,7 +234,7 @@ def test_default_root_is_shared_with_the_claude_code_host(
     monkeypatch.setattr(host, 'verify_native_parent', lambda entry: None)
     header = {'type': 'session', 'version': 3, 'id': 'pi-main', 'cwd': str(project)}
     monkeypatch.setattr(sys, 'stdin', io.StringIO(json.dumps({'header': header, 'entries': []}) + '\n'))
-    monkeypatch.setattr(claude_host.shutil, 'which', lambda name: '/usr/local/bin/claude')
+    monkeypatch.setattr(claude_host, 'claude_executables', lambda: [Path('/usr/local/bin/claude')])
     config = claude_host.plugin_configuration(project)
     root = config.parent
     (root / 'host.log').write_text('claude host log\n')

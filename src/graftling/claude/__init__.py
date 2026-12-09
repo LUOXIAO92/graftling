@@ -14,6 +14,9 @@ __getattr__ = _lazy_names({
     'claude_host_plugin': ('graftling.claude.plugin', 'claude_host_plugin'),
     'kept_host_paths': ('graftling.claude.plugin', 'kept_host_paths'),
     'write_adoption': ('graftling.claude.plugin', 'write_adoption'),
+    'claude_executables': ('graftling.claude.executables', 'claude_executables'),
+    'claude_parent': ('graftling.claude.executables', 'claude_parent'),
+    'configured_claude': ('graftling.claude.executables', 'configured_claude'),
     'REFUSAL_FILE': ('graftling.claude.host', 'REFUSAL_FILE'),
     'claim_channel': ('graftling.claude.host', 'claim_channel'),
     'context_endpoint': ('graftling.claude.host', 'context_endpoint'),
@@ -28,4 +31,5 @@ __all__ = [
     'NativeCalls', 'REFUSAL_FILE', 'claim_channel', 'context_endpoint',
     'ended_by_claude', 'log_replaced_channel', 'require_free_channel',
     'serve_refusal', 'claude_host_plugin', 'kept_host_paths', 'write_adoption',
+    'claude_executables', 'claude_parent', 'configured_claude',
 ]

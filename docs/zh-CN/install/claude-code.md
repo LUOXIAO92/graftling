@@ -58,7 +58,7 @@ AGENTS_PYTHON="$(uv tool dir)/graftling/bin/python"
 
 3. 按[启动](#start-it)一节在项目目录中启动 Claude Code。该插件的 MCP 服务器名为 `subagents`，Claude Code 将其工具暴露为 `mcp__plugin_graftling_subagents__subagents`。
 
-首次启动时，宿主会自动写入 `.agents-control/claude-host.json`——与 `configuration --write` 生成的文件格式完全一致：`cwd` 为 Claude Code 启动目录，`claude` 从 `PATH` 解析（若已有值则保留），你手动添加的其他配置键均会跨重启保留。可按[最小配置](#minimal-configuration)一节进行编辑。
+首次启动时，宿主会自动写入 `.agents-control/claude-host.json`——与 `configuration --write` 生成的文件格式完全一致：`cwd` 为 Claude Code 启动目录，`claude` 记录本机找到的全部 Claude Code 可执行文件（探测方式同[生成插件文件](#generate-the-plugin-files)；若已有值则保留），你手动添加的其他配置键均会跨重启保留。可按[最小配置](#minimal-configuration)一节进行编辑。
 
 **自定义数据根目录**：若要将数据根目录存放在项目目录之外，请在 Claude Code 启动环境中将 `GRAFTLING_DATA_ROOT` 设为绝对路径——例如在 shell 中执行 `export GRAFTLING_DATA_ROOT=/abs/agents-data`，或写入 `.claude/settings.local.json` 的 `env` 中。Codex、Pi 与 DSH 宿主同样共用这一环境变量。设置后，插件宿主会将 `claude-host.json`、`host.log` 及所有其他状态统一保存在该目录下（其 `root` 与 `channel_file` 始终位于该目录内），不会在项目目录中创建 `.agents-control/`。传入相对路径或无法创建的路径会报错拒绝并指明该变量名。单个数据目录同一时刻只能服务一个运行中的 Claude Code 宿主，第二个会返回 `host-busy`。该环境变量不影响下文通过 `configuration --write` 生成的配置——后者继续读取其自身 `claude-host.json` 中的 `root`。子进程会继承 `GRAFTLING_DATA_ROOT`，但每个子进程都携带指向其归属宿主的 `GRAFTLING_CONNECTION`，因此子进程内的插件服务器会在写入任何文件前直接拒绝启动。
 
@@ -76,6 +76,8 @@ PROJECT=/absolute/working-directory
 "$AGENTS_PYTHON" -m graftling.claude.host configuration \
   --project "$PROJECT" --claude "$(command -v claude)" --write
 ```
+
+`--claude` 指定宿主接受为其启动进程的 Claude Code 可执行文件；可重复传入以接受多个。省略 `--claude` 时，命令记录找到的全部可执行文件：`PATH` 上的 `claude`、`~/.local/bin/claude`，以及 macOS 上 Claude Desktop App 内置 Claude Code 的每个副本 `~/Library/Application Support/Claude/claude-code-fixed/<slot>/claude.app/Contents/MacOS/claude`。一个也找不到时命令停止并提示传入 `--claude`。一个可执行文件记录为字符串，多个记录为列表。Desktop App 更新将其 Claude Code 移到新的 `<slot>` 后无需重新配置：同一 `claude-code-fixed` 目录下其他槽位中的同一二进制会被接受。
 
 不传 `--write` 时仅打印预览内容；传入 `--write` 时打印写入路径列表并创建以下文件：
 
@@ -121,7 +123,7 @@ cd "$PROJECT"
 claude
 ```
 
-请直接运行传给 `--claude` 的那个确切 `claude` 可执行文件，并在弹窗提示时批准 Claude Code 的目录信任与项目 MCP 服务器启用请求。务必从该精确项目根目录启动或恢复 Claude Code：在子目录中启动会被宿主拒绝，而在其他目录启动则不会加载该项目的 `.mcp.json`。
+请直接运行配置中记录（`claude`）的 Claude Code，并在弹窗提示时批准 Claude Code 的目录信任与项目 MCP 服务器启用请求。务必从该精确项目根目录启动或恢复 Claude Code：在子目录中启动会被宿主拒绝，而在其他目录启动则不会加载该项目的 `.mcp.json`。
 
 打印模式（`claude -p`）同样需要先完成目录信任。在未受信任的目录中，Claude Code 2.1.314 不会加载生成的项目插件，但 `graftling` MCP 服务器仍会连接并暴露工具——导致每次调用都因 `authority-denied` 失败。报错信息会明确指出 Claude Code 未加载 graftling 插件、说明项目插件仅在完成目录信任后才会加载并给出信任方法，同时在 `host.log` 中记录一次 `subagents-call refused: ...`。该行为已在 Claude Code 2.1.314 打印模式下实测确认：macOS 上目录受信任后生成的插件才正常加载；Windows Server 2022 上未信任目录内的每次调用均按上述方式失败，直至写入信任记录后恢复正常。上述实测在 Claude Code 的 `.claude.json` 中看到项目记录了 `hasTrustDialogAccepted`；交互式信任弹窗是否写入同一个键属于推断结论。
 

@@ -58,7 +58,7 @@ AGENTS_PYTHON="$(uv tool dir)/graftling/bin/python"
 
 3. [起動方法](#start-it)に従ってプロジェクト内で Claude Code を起動します。プラグインの MCP サーバー名は `subagents` であり、Claude Code 上では `mcp__plugin_graftling_subagents__subagents` としてツールが公開されます。
 
-初回起動時、ホストは `configuration --write` と同じ形式の `.agents-control/claude-host.json` を書き出します。`cwd` は Claude Code を起動したディレクトリ、`claude` は `PATH` から解決され（既存値があれば保持）、追加で設定した他のキーも再起動をまたいで維持されます。編集方法は[最小設定](#minimal-configuration)を参照してください。
+初回起動時、ホストは `configuration --write` と同じ形式の `.agents-control/claude-host.json` を書き出します。`cwd` は Claude Code を起動したディレクトリ、`claude` にはこのマシンで見つかったすべての Claude Code 実行ファイルが記録され（[プラグインファイルの生成](#generate-the-plugin-files)と同じ探索。既存値があれば保持）、追加で設定した他のキーも再起動をまたいで維持されます。編集方法は[最小設定](#minimal-configuration)を参照してください。
 
 **別のデータルートを使う場合。** データルートをプロジェクト外に置くには、Claude Code の起動環境で `GRAFTLING_DATA_ROOT` に絶対パスを設定します（シェルの `export GRAFTLING_DATA_ROOT=/abs/agents-data` や `.claude/settings.local.json` の `env` など）。この同じ環境変数で Codex・Pi・DSH ホストのデータルートも指定できます。設定すると、プラグインのホストは `claude-host.json`、`host.log`、およびその他すべての状態をそのディレクトリ内に保存し（`root` と `channel_file` も常にその内部に置かれます）、プロジェクト内に `.agents-control/` を作りません。相対パスや作成できないパスを指定すると、変数名を示したメッセージで拒否されます。1 つのディレクトリで同時に動かせる Claude Code ホストは 1 つだけであり、2 つ目は `host-busy` で失敗します。なお、後述の `configuration --write` で生成したファイルにはこの変数は適用されず、それぞれの `claude-host.json` 内の `root` が引き続き使われます。子エージェントにも `GRAFTLING_DATA_ROOT` は継承されますが、各子エージェントは所有者を指す `GRAFTLING_CONNECTION` を持つため、子のプラグインサーバーは何も書き込む前に拒否します。
 
@@ -76,6 +76,8 @@ PROJECT=/absolute/working-directory
 "$AGENTS_PYTHON" -m graftling.claude.host configuration \
   --project "$PROJECT" --claude "$(command -v claude)" --write
 ```
+
+`--claude` は、ホストを起動するプロセスとして受け入れる Claude Code 実行ファイルを指定します。複数受け入れる場合は繰り返し指定します。`--claude` を省略すると、見つかったものをすべて記録します：`PATH` 上の `claude`、`~/.local/bin/claude`、macOS では Claude Desktop App 内蔵の Claude Code の各コピー `~/Library/Application Support/Claude/claude-code-fixed/<slot>/claude.app/Contents/MacOS/claude`。1 つも見つからない場合は停止し、`--claude` の指定を求めます。実行ファイルが 1 つなら文字列、複数ならリストとして記録されます。Desktop App の更新で Claude Code が新しい `<slot>` に移っても再設定は不要です。同じ `claude-code-fixed` ディレクトリ内の別スロットにある同じバイナリは受け入れられます。
 
 `--write` を付けない場合、書き込む予定の内容を表示するだけです。`--write` を付けると、書き込んだパスの一覧を表示して以下を作成します。
 
@@ -121,7 +123,7 @@ cd "$PROJECT"
 claude
 ```
 
-`--claude` に渡したのと同一の `claude` バイナリを起動し、Claude Code のフォルダ信頼（folder trust）およびプロジェクト MCP サーバーの確認プロンプトを承認します。必ずこのプロジェクトディレクトリ直下で Claude Code を起動または再開してください。サブディレクトリからの起動は拒否され、別の場所からではこのプロジェクトの `.mcp.json` が読み込まれません。
+設定に記録された（`claude`）Claude Code を起動し、Claude Code のフォルダ信頼（folder trust）およびプロジェクト MCP サーバーの確認プロンプトを承認します。必ずこのプロジェクトディレクトリ直下で Claude Code を起動または再開してください。サブディレクトリからの起動は拒否され、別の場所からではこのプロジェクトの `.mcp.json` が読み込まれません。
 
 プリントモード（`claude -p`）でもフォルダの信頼が必要です。未信頼のフォルダでは、Claude Code 2.1.314 は生成プラグインを読み込まない一方で `graftling` サーバーには接続してツールを公開するため、すべての呼び出しが `authority-denied` で失敗します。このエラーは「Claude Code が graftling のプラグインを読み込んでいないこと」「フォルダ信頼の承認後にのみプロジェクトプラグインが読み込まれること（および承認方法）」を説明し、`host.log` に 1 度だけ `subagents-call refused: ...` を記録します。Claude Code 2.1.314 のプリントモードでの実機観測：macOS ではフォルダ信頼後にのみ生成プラグインが読み込まれ、Windows Server 2022 でも信頼が記録されるまで未信頼フォルダ内の全呼び出しが上記のとおり失敗しました。これらの実行では Claude Code の `.claude.json` にプロジェクトの `hasTrustDialogAccepted` として信頼が記録されました（対話型の信頼ダイアログも同じキーを記録するかは推測です）。
 

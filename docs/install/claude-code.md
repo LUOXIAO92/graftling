@@ -91,8 +91,9 @@ Generate the plugin files instead.
 
 On first start, the host writes `.agents-control/claude-host.json`—the same file
 `configuration --write` produces: `cwd` is the directory Claude Code started in, `claude`
-is resolved from `PATH` (preserving any existing value), and any other keys you set persist
-across restarts. Edit it as shown under [Minimal configuration](#minimal-configuration).
+lists every Claude Code executable found on this machine (as under
+[Generate the plugin files](#generate-the-plugin-files); an existing value is preserved),
+and any other keys you set persist across restarts. Edit it as shown under [Minimal configuration](#minimal-configuration).
 
 **Another data root.** To store the data root outside the project, set
 `GRAFTLING_DATA_ROOT` to an absolute path in Claude Code's startup environment—for example,
@@ -138,6 +139,16 @@ PROJECT=/absolute/working-directory
 "$AGENTS_PYTHON" -m graftling.claude.host configuration \
   --project "$PROJECT" --claude "$(command -v claude)" --write
 ```
+
+`--claude` names a Claude Code executable the host accepts as the process that starts it;
+repeat it to accept several. Without `--claude`, the command records every one it finds:
+`claude` on `PATH`, `~/.local/bin/claude`, and on macOS each installed copy of the Claude
+Desktop App's own Claude Code,
+`~/Library/Application Support/Claude/claude-code-fixed/<slot>/claude.app/Contents/MacOS/claude`.
+If it finds none, it stops and asks for `--claude`. One executable is recorded as a string,
+several as a list. A Desktop App update that moves its Claude Code to a new `<slot>` needs no
+new configuration: the same binary in another slot of the same `claude-code-fixed`
+directory is accepted.
 
 Without `--write`, the command only prints what it would write. With `--write`, it prints
 the list of written paths and creates:
@@ -205,7 +216,7 @@ cd "$PROJECT"
 claude
 ```
 
-Launch the exact `claude` binary passed to `--claude`, and approve Claude Code's folder
+Launch a Claude Code the configuration records (`claude`), and approve Claude Code's folder
 trust and project MCP server prompts. Start or resume Claude Code from this exact project
 directory: a host started from a subdirectory is refused, and Claude Code does not load
 this project's `.mcp.json` from elsewhere.

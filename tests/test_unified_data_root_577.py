@@ -254,7 +254,7 @@ def test_codex_without_a_usable_session_cwd_names_both_ways(tmp_path: Path, code
 
 @pytest.fixture
 def claude_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A stand-in ``claude`` first on PATH; GRAFTLING_DATA_ROOT starts unset."""
+    """A stand-in ``claude`` first on PATH, under a home with no other Claude Code; GRAFTLING_DATA_ROOT starts unset."""
     require_posix(SH_SCRIPT)
     directory = tmp_path / 'bin'
     directory.mkdir()
@@ -262,6 +262,7 @@ def claude_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     claude.write_text('#!/bin/sh\n')
     claude.chmod(0o755)
     monkeypatch.setenv('PATH', f'{directory}{os.pathsep}{os.environ["PATH"]}')
+    monkeypatch.setenv('HOME', str(tmp_path / 'home'))
     monkeypatch.delenv('GRAFTLING_DATA_ROOT', raising=False)
     monkeypatch.delenv('GRAFTLING_CONNECTION', raising=False)
     return claude
@@ -284,7 +285,7 @@ def test_claude_plugin_keeps_its_configuration_in_the_variable(tmp_path: Path, c
     assert json.loads((root / 'claude-host.json').read_text()) == {
         'root': str(root), 'cwd': str(project.resolve()), 'claude': str(claude_on_path),
         'channel_file': str(root / 'live' / 'channel.json'), 'settings': {}}
-    assert 'must be launched directly by the selected Claude CLI' in (root / 'host.log').read_text()
+    assert 'but it accepts only a direct parent that is one of these Claude Code executables' in (root / 'host.log').read_text()
     assert not (project / '.agents-control').exists()
     # The mod's context finds it through the value it read.
     found = run_claude_host('context', '--project-from', str(project), '--data-root', str(root),
@@ -348,8 +349,8 @@ const host = {
  clock: {setTimeout: () => {}}, ui: {log: () => {}},
 };
 await handlers.get('session.start')(host, {}, async () => 'started');
-await handlers.get('tool.check:mcp__plugin_graftling_subagents__subagents')(host, {input: {action: 'discover'}},
-  async () => ({decision: 'allow'}));
+await handlers.get('tool.run:mcp__plugin_graftling_subagents__subagents')(host, {action: 'discover'},
+  async () => ({}));
 console.log(JSON.stringify(runs[0]));
 '''
 

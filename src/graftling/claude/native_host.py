@@ -24,7 +24,8 @@ NO_PLUGIN = ("No matching current native call association: graftling's Claude Co
 class NativeCalls:
     """Consume each current native association exactly once, never a startup ID.
 
-    The mod prepares an association during Claude's permission check and ends
+    The mod prepares an association when Claude runs an allowed call, before
+    its MCP request (``tool.run``; the permission check starts no process), and ends
     it when that native call ends. Calls run concurrently, so several can be
     prepared, but only from one native Session at a time: an MCP request names
     no Session, so another Session's preparation is refused meanwhile. The

@@ -650,7 +650,7 @@ def test_default_root_is_shared_with_the_claude_code_host(
         monkeypatch.delenv(name, raising=False)
     # The Claude Code host's own files, as its plugin start leaves them (claude-host.json, host.log, live/).
     claude_config = claude_host.plugin_configuration
-    monkeypatch.setattr(claude_host.shutil, 'which', lambda name: '/usr/local/bin/claude')
+    monkeypatch.setattr(claude_host, 'claude_executables', lambda: [Path('/usr/local/bin/claude')])
     config = claude_config(project)
     root = config.parent
     (root / 'host.log').write_text('claude host log\n')

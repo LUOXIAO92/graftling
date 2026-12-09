@@ -24,6 +24,7 @@ from graftling.config import data_root_override
 from graftling.mcp import serve, serve_concurrent, respond, tool_documents, result_response, error_response
 from graftling.notices import notice_id, notice_text
 from graftling.shutdown import exit_if_owned_unconfirmed, stop_owned
+from .executables import claude_executables, claude_parent, configured_claude, parent_pid
 from .native_host import NativeCalls
 from .driver import ClaudeDriver
 from .execution import MCP_SERVER
@@ -34,33 +35,18 @@ if os.name != 'nt':
     import fcntl
 
 
-def parent_pid() -> int:
-    """Return this process's parent: ``os.getppid()`` on POSIX.
-
-    Windows keeps a dead parent's PID, which a later process can reuse, so
-    there the parent counts only when it was created before this process
-    (``process_ancestors``, 633); otherwise 0, which no rule accepts.
-    """
-    if sys.platform != 'win32':
-        return os.getppid()
-    chain = process_ancestors(os.getpid())
-    return chain[1] if len(chain) > 1 else 0
-
-
 def native_parent(executable: Path, *, stage: str = 'serve') -> int:
-    """Verify the actual native parent, not an environment assertion or PID flag."""
-    parent = parent_pid()
-    actual = process_executable(parent)
-    expected = executable.resolve()
-    if parent <= 1 or actual is None or actual.resolve() != expected:
-        # Keep only process/path facts, never argv, environment or credentials.
-        facts = {'stage': stage, 'parent_pid': parent,
-                 'observed_executable': str(actual) if actual is not None else None,
-                 'expected_executable': str(expected)}
-        raise AgentsError('authority-denied',
-                          'This host must be launched directly by the selected Claude CLI. '
-                          + json.dumps(facts, sort_keys=True))
-    return parent
+    """Verify the actual native parent is the pinned ``executable``, not an environment assertion or PID flag."""
+    return claude_parent([executable], stage=stage)[0]
+
+
+def reconfigure_hint(config: Path, project: Path, plugin: bool) -> str:
+    """How to change the Claude Code executables the host at ``config`` accepts."""
+    if plugin:
+        return (f'Set "claude" in {config} to one path or a list of paths, or remove it to record every '
+                'Claude Code found on this machine at the next start; then restart Claude Code.')
+    return (f'Run python -m graftling.claude.host configuration --project {project} --write to record every '
+            'Claude Code found on this machine (or name each with --claude <path>); then restart Claude Code.')
 
 
 def isolate_stdio(log: Path) -> tuple[TextIO, TextIO]:
@@ -460,8 +446,17 @@ def server_command() -> dict[str, object]:
 VENV_LAUNCHER = '__PYVENV_LAUNCHER__'
 
 
-def adoption_material(root: Path, claude: Path) -> dict[str, object]:
-    """Return native plugin/MCP configuration without modifying trust or credentials."""
+def claude_value(executables: list[Path]) -> str | list[str]:
+    """The configuration's ``claude``: one absolute path as a string, several as a list."""
+    paths = [os.path.abspath(path) for path in executables]
+    return paths[0] if len(paths) == 1 else paths
+
+
+def adoption_material(root: Path, claude: Path | list[Path]) -> dict[str, object]:
+    """Return native plugin/MCP configuration without modifying trust or credentials.
+
+    ``claude`` is the Claude Code executable the host accepts as its parent, or a list of them.
+    """
     root = root.resolve()
     config = root / '.agents-control' / 'claude-host.json'
     plugin = root / '.claude' / 'skills' / 'agents-claude-host'
@@ -469,7 +464,7 @@ def adoption_material(root: Path, claude: Path) -> dict[str, object]:
                                           'channel_file': str(config.parent / 'live' / 'channel.json')})
     return {
         str(config): {'root': kept['root'], 'cwd': str(root),
-                      'claude': os.path.abspath(claude),
+                      'claude': claude_value(claude if isinstance(claude, list) else [claude]),
                       'channel_file': kept['channel_file'], 'settings': {}},
         str(root / '.mcp.json'): {'mcpServers': {MCP_SERVER: {
             **server_command(),
@@ -543,8 +538,8 @@ def plugin_configuration(project: Path) -> Path:
     GRAFTLING_DATA_ROOT the configuration is the one configuration --write
     uses, so either path keeps the other's choices: ``cwd`` is set to
     ``project``; ``root`` and ``channel_file`` are kept as configuration
-    --write keeps them; an existing ``claude`` stays, else the ``claude`` on
-    PATH is recorded; every other key stays. With GRAFTLING_DATA_ROOT the
+    --write keeps them; an existing ``claude`` stays, else every Claude Code
+    executable found here is recorded (``claude_executables``); every other key stays. With GRAFTLING_DATA_ROOT the
     configuration is ``claude-host.json`` in that directory, whose ``root``
     and ``channel_file`` are always that directory's (577). A project whose
     ``.mcp.json`` starts configuration --write material is refused: that
@@ -562,10 +557,14 @@ def plugin_configuration(project: Path) -> Path:
     override = data_root_override()
     config = (override or project / HOST_CONFIG.parent) / HOST_CONFIG.name
     existing = _existing_document(config) or {}
-    claude = existing.get('claude') if isinstance(existing.get('claude'), str) else shutil.which('claude')
-    if claude is None:
-        raise AgentsError('invalid-config', f'No claude on the PATH Claude Code gave this host; set "claude" '
-                          f'in {config} to the Claude Code executable you start.')
+    claude = existing.get('claude')
+    if not (isinstance(claude, str) or isinstance(claude, list) and claude):
+        found = claude_executables()
+        if not found:
+            raise AgentsError('invalid-config', 'No Claude Code executable was found (claude on the PATH Claude '
+                              'Code gave this host, ~/.local/bin/claude or the Claude Desktop App); set "claude" '
+                              f'in {config} to the Claude Code executable you start, or a list of them.')
+        claude = claude_value(found)
     defaults = {'root': str(config.parent), 'channel_file': str(config.parent / 'live' / 'channel.json')}
     kept = defaults if override else kept_host_paths(config, project, defaults)
     write_adoption({str(config): {'root': kept['root'], 'cwd': str(project), 'claude': claude,
@@ -606,21 +605,28 @@ def main() -> None:
     parser.add_argument('operation', choices=['serve', 'context', 'configuration'])
     parser.add_argument('--config', type=Path)
     parser.add_argument('--project', type=Path)
-    parser.add_argument('--claude', type=Path)
+    parser.add_argument('--claude', type=Path, action='append',
+                        help='configuration: a Claude Code executable to accept; repeat for several. '
+                             'Without it, every one found on this machine')
     parser.add_argument('--write', action='store_true')
     parser.add_argument('--project-from', type=Path, help='context: find the configuration at or above this directory')
     parser.add_argument('--data-root', help='context with --project-from: GRAFTLING_DATA_ROOT as the plugin mod read it')
     options = parser.parse_args()
     if options.operation == 'configuration':
-        if options.project is None or options.claude is None:
-            parser.error('configuration requires --project and --claude')
-        material = adoption_material(options.project, options.claude)
+        if options.project is None:
+            parser.error('configuration requires --project')
+        claude = options.claude or claude_executables()
+        if not claude:
+            parser.error('no Claude Code executable was found (claude on PATH, ~/.local/bin/claude or the '
+                         'Claude Desktop App); name the one you start with --claude <path>')
+        material = adoption_material(options.project, claude)
         if options.write:
             write_adoption(material)
             drop_old_entry(options.project)
         print(json.dumps(sorted(material) if options.write else material, ensure_ascii=False, indent=2))
         return
-    if options.operation == 'serve' and options.config is None and options.project is not None:
+    plugin = options.operation == 'serve' and options.config is None and options.project is not None
+    if plugin:
         # The marketplace plugin: no configuration --write ran, Claude Code names the project.
         project_log = options.project.absolute() / HOST_CONFIG.parent / 'host.log'
         # A bound child writes no configuration, not even with an inherited
@@ -647,10 +653,10 @@ def main() -> None:
         configuration = json.loads(options.config.read_text(encoding='utf-8'))
         if set(configuration) - {'root', 'cwd', 'claude', 'channel_file', 'settings', 'runtimes'}:
             raise ValueError('Unknown native host configuration fields.')
-        root, cwd, executable, channel_file = (Path(configuration[key])
-                                              for key in ('root', 'cwd', 'claude', 'channel_file'))
-        if not all(p.is_absolute() for p in (root, cwd, executable, channel_file)):
+        root, cwd, channel_file = (Path(configuration[key]) for key in ('root', 'cwd', 'channel_file'))
+        if not all(p.is_absolute() for p in (root, cwd, channel_file)):
             raise ValueError('Native host paths must be absolute.')
+        allowed = configured_claude(configuration['claude'])
     except Exception as error:
         if options.operation == 'context':
             raise
@@ -661,10 +667,10 @@ def main() -> None:
         native_parent(Path(endpoint['executable']), stage='context')
         print(json.dumps(connection_operation(endpoint['address'], json.load(sys.stdin), authenticate=True)))
         return
-    executable = executable.resolve()
     directory = channel_file.parent
     try:
-        parent = native_parent(executable)
+        # The verified parent's real executable is pinned for its context steps.
+        parent, executable = claude_parent(allowed, hint=reconfigure_hint(options.config, cwd, plugin))
         if 'GRAFTLING_CONNECTION' in os.environ:
             raise AgentsError('authority-denied', 'A bound child must use its existing owner.')
         if Path.cwd().resolve() != cwd.resolve():

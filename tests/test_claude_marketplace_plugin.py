@@ -57,7 +57,7 @@ def test_manifests_name_graftling_and_bake_in_no_path() -> None:
 
 @pytest.fixture
 def claude_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A stand-in ``claude`` first on PATH."""
+    """A stand-in ``claude`` first on PATH, under a home with no other Claude Code."""
     require_posix(SH_SCRIPT)
     directory = tmp_path / 'bin'
     directory.mkdir()
@@ -65,6 +65,7 @@ def claude_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     claude.write_text('#!/bin/sh\n')
     claude.chmod(0o755)
     monkeypatch.setenv('PATH', f'{directory}{os.pathsep}{os.environ["PATH"]}')
+    monkeypatch.setenv('HOME', str(tmp_path / 'home'))
     return claude
 
 
@@ -166,7 +167,7 @@ def test_plugin_serve_without_prior_configuration_writes_it_and_logs_its_refusal
     assert result.returncode == 0, result.stderr
     assert (project / '.agents-control' / 'claude-host.json').is_file()
     log = (project / '.agents-control' / 'host.log').read_text()
-    assert 'must be launched directly by the selected Claude CLI' in log
+    assert 'but it accepts only a direct parent that is one of these Claude Code executables' in log and 'or remove it to record every Claude Code found' in log
 
 
 def test_context_finds_the_configuration_above_the_session_cwd(tmp_path: Path, claude_on_path: Path) -> None:
@@ -271,19 +272,25 @@ assert.ok(!handlers.has('tool.check:mcp__plugin_graftling_agents__subagents'));
 await handlers.get('session.start')(host, {}, async () => 'started');
 const check = handlers.get('tool.check:mcp__plugin_graftling_subagents__subagents');
 const decided = await check(host, {input: {action: 'discover'}}, async () => ({decision: 'allow'}));
+// The permission check starts no process; the allowed call's run prepares it.
+assert.equal(runs.length, 0);
+const run = handlers.get('tool.run:mcp__plugin_graftling_subagents__subagents');
+const ran = await run(host, {action: 'discover', tool_use_id: 't1'}, async () => ({result: 'ran'}));
 if (inert) {
  assert.equal(registrations.length, 0);
  assert.deepEqual(decided, {decision: 'allow'});
+ assert.deepEqual(ran, {result: 'ran'});
  assert.equal(runs.length, 0);
 } else if (scenario === 'without') {
- assert.equal(decided.decision, 'deny');
- assert.match(decided.reason, /graftling plugin: \/venv\/python cannot import graftling\. Install the graftling wheel/);
+ assert.deepEqual(decided, {decision: 'allow'});
+ assert.match(ran.deny, /graftling plugin: \/venv\/python cannot import graftling\. Install the graftling wheel/);
  await handlers.get('command.run')(host);
  assert.ok(log.some(line => /cannot import graftling.*set GRAFTLING_PYTHON/.test(line)));
 } else {
  const python = scenario === 'default' ? 'python3' : '/venv/python';
  assert.equal(registrations[0].name, 'agents-context');
  assert.deepEqual(decided, {decision: 'allow'});
+ assert.deepEqual(ran, {result: 'ran'});
  assert.deepEqual(runs[0], [python, '-m', 'graftling.claude.host', 'context', '--project-from', '/project/sub']);
  await handlers.get('command.run')(host);
  assert.ok(log.includes(`graftling 0.5.0 at ${python}`), log.join('\n'));

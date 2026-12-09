@@ -333,12 +333,17 @@ async function pushNotices($, state) {
   }
 }
 
-// tool.call carries the request fields on the event, tool.check under input.
+// The fields Claude Code's hook event adds around a tool's own arguments.
+const ENVELOPE = new Set(['tool', 'tool_use_id', 'agentId', 'requestMeta', 'consent', '$shadowed']);
+
+// The tool's arguments: under input where an event carries them there, else
+// every field of tool.run and tool.call but the envelope, so prepare, the MCP
+// request and end name the same request (arguments_file and any schema field).
 function callRequest(event) {
   if (event.input && typeof event.input === 'object') return event.input;
   const request = {};
-  for (const key of ['action', 'query', 'feature', 'schema', 'arguments']) {
-    if (key in event) request[key] = event[key];
+  for (const [key, value] of Object.entries(event)) {
+    if (!ENVELOPE.has(key)) request[key] = value;
   }
   return request;
 }
@@ -403,7 +408,7 @@ export function register(on) {
       // A standing-aside plugin copy leaves its host's refusal to answer.
       if (state.inert) return next(event);
       // Calls may overlap. Each ends only its own association, named by the
-      // exact facts tool.check prepared; the host still consumes each once.
+      // exact facts tool.run prepared; the host still consumes each once.
       state.active += 1;
       const ending = {operation: 'end', tool: name, request: callRequest(event)};
       try {
@@ -427,20 +432,30 @@ export function register(on) {
     }).catch(async ($, event, next) => next.called ? next(event)
       : {deny: 'The native subagents context hook failed; no call was authorized.'});
 
+    // Only a decision: no process runs here (Claude Code's plugin policy may refuse
+    // one at tool.check), and a call refused or left asking prepares nothing.
     on('tool.check', {tool}, async ($, event, next) => {
       const result = await next(event);
       if (result.decision === 'deny' || state.inert) return result;
       // agentId is an official host field, never a model argument. Native
       // subagents must use an actual child binding, not inherit Main authority.
       if (event.agentId) return {decision: 'deny', reason: 'This MCP owner is bound to the Main conversation.'};
+      return result; // Preserve allow/ask and the original reason/ceiling.
+    }).catch(async () => ({decision: 'deny', reason: 'Current native agents association is unavailable.'}));
+
+    // The allowed call, before its MCP request: associate it with this Session.
+    on('tool.run', {tool}, async ($, event, next) => {
+      if (state.inert) return next(event);
+      if (event.agentId) return {deny: 'This MCP owner is bound to the Main conversation.'};
       try {
         await context($, {operation: 'prepare', tool: name, session: await $.session.id(),
-          cwd: await $.session.cwd(), agent: event.agentId ?? null, request: event.input});
-        return result; // Preserve allow/ask and the original reason/ceiling.
+          cwd: await $.session.cwd(), agent: event.agentId ?? null, request: callRequest(event)});
       } catch (error) {
-        return {decision: 'deny', reason: String(error)};
+        return {deny: String(error)};
       }
-    }).catch(async () => ({decision: 'deny', reason: 'Current native agents association is unavailable.'}));
+      return next(event);
+    }).catch(async ($, event, next) => next.called ? next(event)
+      : {deny: 'The native subagents context hook failed; no call was authorized.'});
   }
 
   // Rows this mod placed: who, and the content as Markdown. The validator

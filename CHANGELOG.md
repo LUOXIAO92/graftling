@@ -13,6 +13,40 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## 0.14.1 (compatible)
+
+### Fixed
+
+- Claude Code host plugin: the module starts no process at Claude Code's permission check
+  (`tool.check`), so Claude Code's plugin process policy no longer refuses the `subagents`
+  tool there. It associates an allowed call with the Session at `tool.run`, just before the
+  MCP request, and keeps refusing a native subagent at both points. A call that is denied
+  or still waiting for confirmation leaves no association behind.
+- The association names every argument of the call except the hook's own fields, so a
+  request with `arguments_file` (or any other schema field) matches across the
+  association, the MCP request and its end instead of failing with "No matching current
+  native call association".
+
+### Added
+
+- `graftling.claude.host configuration`: `--claude` is optional and repeatable. Without it,
+  every Claude Code found on the machine is recorded: `claude` on `PATH`,
+  `~/.local/bin/claude` and each slot of the macOS Claude Desktop App's own Claude Code.
+  `claude` in `claude-host.json` may be one path, as before, or a list; the marketplace
+  plugin's host records every one found when the configuration has none.
+- A Desktop App update that moves its Claude Code to another slot of the same
+  `claude-code-fixed` directory is accepted without reconfiguring; the verified executable
+  is pinned for the session.
+- `graftling.claude.claude_executables`, `configured_claude` and `claude_parent`, for hosts
+  that verify their Claude Code parent the same way (`PUBLIC_API.md` 1.1, 1.3).
+
+### Changed
+
+- A host started by a process that is not an allowed Claude Code is refused with a message
+  that starts with that process's executable, the allowed executables and the command or
+  configuration key that changes them. Its facts list `allowed_executables` in place of
+  `expected_executable`.
+
 ## 0.14.0 (incompatible)
 
 ### Added

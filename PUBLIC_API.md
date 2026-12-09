@@ -57,7 +57,21 @@ notes (`install/`) are public with their documented flags:
   <path> [--write]` and `... serve --config <file>`. The written
   `.agents-control/claude-host.json` keys (`root`, `cwd`, `claude`,
   `channel_file`, `settings`, and since 0.1.2 the optional `runtimes`) and
-  the documented `settings` keys are public. Since 0.2.5, running `configuration`
+  the documented `settings` keys are public. Since 0.14.1 `--claude` is optional and
+  repeatable: each names a Claude Code executable the host accepts as its direct parent;
+  without it, every executable `claude_executables()` finds is recorded, and none found is
+  a usage error naming `--claude`. `claude` is one absolute path (a string, as before) or a
+  list of them; one executable is written as a string, several as a list. `serve` accepts
+  a parent whose real executable is one of them, or, for a recorded macOS Desktop App
+  binary `<dir>/claude-code-fixed/<slot>/claude.app/Contents/MacOS/claude`, the same binary
+  in another slot of that `<dir>/claude-code-fixed` (`claude_parent`), and pins the verified
+  executable for that host's `context` steps. A refused parent is `authority-denied`, whose
+  message starts with the parent's executable, the allowed ones and how to change them.
+  The marketplace plugin's host records every executable found when its configuration has
+  no `claude`. The plugin module starts no process at Claude Code's permission check
+  (`tool.check`): it associates an allowed call at `tool.run`, before its MCP request, with
+  every argument of the call (`arguments_file` included), and ends it at `tool.call`.
+  Since 0.2.5, running `configuration`
   on a configured project updates only `command` and `args` of the `graftling` MCP
   server, the two `GRAFTLING_CLAUDE_HOST_*` variables, `cwd`, `claude` and the
   plugin files, and keeps everything else, `root` and `channel_file` included. If
@@ -615,7 +629,7 @@ with its own `__all__`:
 
 | Package | Names |
 | --- | --- |
-| `graftling.claude` | `ClaudeDriver`, `ClaudeExecution`, `collect_hook_event`, `hook_source`, `NativeCalls`, `REFUSAL_FILE`, `claim_channel`, `context_endpoint`, `ended_by_claude`, `log_replaced_channel`, `require_free_channel`, `serve_refusal`, `claude_host_plugin`, `kept_host_paths`, `write_adoption` |
+| `graftling.claude` | `ClaudeDriver`, `ClaudeExecution`, `collect_hook_event`, `hook_source`, `NativeCalls`, `REFUSAL_FILE`, `claim_channel`, `context_endpoint`, `ended_by_claude`, `log_replaced_channel`, `require_free_channel`, `serve_refusal`, `claude_host_plugin`, `kept_host_paths`, `write_adoption`; `claude_executables`, `configured_claude`, `claude_parent` (0.14.1; Independent hosts, 1.1) |
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
@@ -2980,6 +2994,13 @@ Consumers must ignore result fields and archive fields they do not know.
 
 Recorded classifications:
 
+- 0.14.1 is compatible (patch release): the Claude Code host's plugin module associates a
+  call at `tool.run` instead of `tool.check` and names every argument of it, so a call with
+  `arguments_file` is served; `configuration --claude` became optional and repeatable,
+  `claude` may be a list, a Desktop App slot change is accepted, and `graftling.claude`
+  gained `claude_executables`, `configured_claude` and `claude_parent` (1.1, 1.3). A single
+  `claude` path is read and written as before. A GraphTraj on 0.14.x keeps
+  `graftling>=0.14.0,<0.15`.
 - 0.14.0 is incompatible and raises the minor version, by the user's decision of 2026-12-01 (Worldline
   user-decision 20261201T213421.240565+0900): `antigravity` is a child Runtime (678, 682), so 657's documented
   refusal of `antigravity` as a child (`unsupported-runtime`, `invalid-config`) is withdrawn, which changes
