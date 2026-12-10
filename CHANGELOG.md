@@ -32,8 +32,9 @@ The numbers in parentheses are the project's Task numbers.
   volta, asdf, a user npm prefix) are added to `allowRead` and `denyWrite`: the
   executable entry and its target, the npm package holding it, `node` from the child's
   `PATH` or the entry's shebang, and the `lib`, `share` and `include` beside that
-  `node`'s `bin`. The Home itself and `~/.local`, `~/.local/share`, `~/.local/lib`,
-  `~/.local/bin`, `~/.config` and `~/.cache` as a whole are never added.
+  `node`'s `bin` unless its prefix is the Home or one of the directories below. The
+  Home itself and `~/.local`, `~/.local/share`, `~/.local/lib`, `~/.local/bin`,
+  `~/.config` and `~/.cache` as a whole are never added.
 - `pi_destination`: a listing without the selected model now fails with
   `ROLE_CONFIG_UNSUPPORTED` naming `provider/model` and pointing at the host's stored Pi
   login or provider API key variable; the unsupported-destination message remains for a

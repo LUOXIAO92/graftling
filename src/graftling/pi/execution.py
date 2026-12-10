@@ -124,10 +124,11 @@ def runtime_read_paths(executable: str, search_path: str) -> list[str]:
     (``node_modules/@scope/pkg`` or ``node_modules/pkg``, else its directory),
     and ``node`` from ``search_path`` or the entry's absolute shebang
     interpreter, resolved, with the ``lib``, ``share`` and ``include``
-    directories beside its ``bin``. Only paths strictly inside the Home are
+    directories beside its ``bin`` unless that prefix is the Home or a
+    directory of general user data. Only paths strictly inside the Home are
     returned, never the Home itself or a directory of general user data
-    (``~/.local``, ``~/.local/share``, ``~/.local/lib``, ``~/.config``,
-    ``~/.cache``); paths outside the Home are readable already.
+    (``~/.local``, ``~/.local/share``, ``~/.local/lib``, ``~/.local/bin``,
+    ``~/.config``, ``~/.cache``); paths outside the Home are readable already.
     """
     home = Path.home().resolve()
     broad = {home / name for name in ('.local', '.local/share', '.local/lib', '.local/bin', '.config', '.cache')}
@@ -148,13 +149,12 @@ def runtime_read_paths(executable: str, search_path: str) -> list[str]:
         target = entry.resolve()
         add(entry)
         add(target)
-        parts = target.parts
-        if 'node_modules' in parts[:-1]:
-            index = len(parts) - 1 - parts[::-1].index('node_modules', 1)
-            package = parts[:index + (3 if parts[index + 1].startswith('@') and index + 2 < len(parts) else 2)]
-            add(Path(*package))
-        else:
-            add(target.parent)
+        # The innermost npm package holding the target: node_modules/pkg or
+        # node_modules/@scope/pkg; outside any package, the target's directory.
+        add(next((parent for parent in target.parents
+                  if (parent.parent.name == 'node_modules' and not parent.name.startswith('@'))
+                  or (parent.parent.parent.name == 'node_modules' and parent.parent.name.startswith('@'))),
+                 target.parent))
         try:
             with target.open('rb') as stream:
                 first = stream.readline(512)
@@ -173,9 +173,11 @@ def runtime_read_paths(executable: str, search_path: str) -> list[str]:
         binary = interpreter.resolve()
         add(interpreter)
         add(binary)
-        if binary.parent.name == 'bin':
+        prefix = binary.parent.parent
+        # Beside the Home or a general user-data directory, these are user data, not Node's.
+        if binary.parent.name == 'bin' and prefix != home and prefix not in broad:
             for name in ('lib', 'share', 'include'):
-                add(binary.parent.parent / name)
+                add(prefix / name)
     return list(dict.fromkeys(str(path) for path in found))
 
 

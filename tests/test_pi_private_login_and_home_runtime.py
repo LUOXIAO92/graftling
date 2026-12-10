@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import stat
 import sys
+import threading
 
 import pytest
 
@@ -51,10 +52,12 @@ def execution(tmp_path: Path, home: Path, **fields: object) -> PiExecution:
 
 
 def policy(turn: PiExecution) -> dict:
+    """Return the filesystem rules of the sandbox policy the launch wrote."""
     return json.loads((turn.directory / 'pi-policy.json').read_text(encoding='utf-8'))['filesystem']
 
 
 def private_login(turn: PiExecution) -> Path:
+    """Return where this execution keeps its private ``auth.json``."""
     return turn.trace.with_suffix('.pi') / 'agent/auth.json'
 
 
@@ -119,8 +122,12 @@ def test_a_named_key_or_a_route_never_copies_the_stored_login(tmp_path: Path, ho
     assert not os.path.lexists(private_login(routed))
 
 
-def fake_pi(path: Path, log: Path, failing: bool) -> None:
-    """Write a Pi RPC stand-in that records the login it sees and locks it as Pi 1.9.0 does."""
+def fake_pi(path: Path, log: Path, ending: str) -> None:
+    """Write a Pi RPC stand-in that records the login it sees and locks it as Pi 1.9.0 does.
+
+    ``ending`` is the assistant's stop reason: ``stop`` and ``error`` settle at
+    once; ``aborted`` keeps the prompt running until Pi is told to abort.
+    """
     require_posix(SHEBANG)
     path.write_text(f'''#!{sys.executable}
 import json, os, stat, sys
@@ -146,25 +153,31 @@ for line in sys.stdin:
         reply({{'entries': [], 'leafId': None}})
     elif kind == 'prompt':
         reply({{'disposition': 'started'}})
-        message = {{'role': 'assistant', 'content': [{{'type': 'text', 'text': 'done'}}],
-                   'stopReason': {'"error"' if failing else '"stop"'}, 'errorMessage': 'provider refused'}}
-        print(json.dumps({{'type': 'message_end', 'message': message}}), flush=True)
-        print(json.dumps({{'type': 'agent_settled'}}), flush=True)
     else:
         reply({{}})
+    # The turn settles at once, or only when Pi is told to abort.
+    if kind == {'abort' if ending == 'aborted' else 'prompt'!r}:
+        message = {{'role': 'assistant', 'content': [{{'type': 'text', 'text': 'done'}}],
+                   'stopReason': {ending!r}, 'errorMessage': 'provider refused'}}
+        print(json.dumps({{'type': 'message_end', 'message': message}}), flush=True)
+        print(json.dumps({{'type': 'agent_settled'}}), flush=True)
 ''', encoding='utf-8')
     path.chmod(0o755)
 
 
-@pytest.mark.parametrize('failing', [False, True], ids=['completed', 'provider-failed'])
-def test_each_run_removes_its_login_and_lock_when_it_ends(tmp_path: Path, home: Path, failing: bool) -> None:
+@pytest.mark.parametrize('ending', ['stop', 'error', 'aborted'], ids=['completed', 'provider-failed', 'interrupted'])
+def test_each_run_removes_its_login_and_lock_when_it_ends(tmp_path: Path, home: Path, ending: str) -> None:
     log = tmp_path / 'seen.json'
-    fake_pi(tmp_path / 'fake-pi', log, failing)
+    fake_pi(tmp_path / 'fake-pi', log, ending)
     turn = execution(tmp_path, home, sandbox_python=str(tmp_path / 'fake-pi'))
-    if failing:
+    if ending == 'error':
         with pytest.raises(RuntimeAdapterError) as failed:
             turn.run()
         assert failed.value.code == 'RUNTIME_PROVIDER_FAILED'
+    elif ending == 'aborted':
+        # The parent stops the run once Pi has accepted the prompt.
+        threading.Thread(target=lambda: turn.accepted.wait(30) and turn.terminate(), daemon=True).start()
+        assert turn.run()['outcome'] == 'interrupted'
     else:
         assert turn.run()['outcome'] == 'completed'
     # The running Pi read a private regular file of only its provider.
@@ -308,3 +321,22 @@ def test_a_user_prefix_never_grants_the_general_user_data_directories(tmp_path: 
         assert str(path) in filesystem['allowRead'] and str(path) in filesystem['denyWrite'], path
     for broad in (home, *home.parents, local, local / 'share', local / 'lib', local / 'bin', home / '.config'):
         assert str(broad) not in filesystem['allowRead'], broad
+
+
+@pytest.mark.parametrize('prefix', ['', '.local'], ids=['home', 'local'])
+def test_a_node_whose_prefix_is_the_home_or_user_data_grants_only_itself(tmp_path: Path, home: Path,
+                                                                        prefix: str) -> None:
+    root = home / prefix
+    node = root / 'bin/node'
+    node.parent.mkdir(parents=True)
+    node.write_text('', encoding='utf-8')
+    node.chmod(0o755)
+    for name in ('lib', 'share', 'include'):
+        (root / name).mkdir()
+    turn = execution(tmp_path, home, sandbox_path=f'{node.parent}:/usr/bin:/bin')
+    turn.prepare_launch(None)
+    filesystem = policy(turn)
+    assert str(node) in filesystem['allowRead'] and str(node) in filesystem['denyWrite']
+    for name in ('lib', 'share', 'include'):
+        assert str(root / name) not in filesystem['allowRead'], name
+        assert str(root / name) not in filesystem['denyWrite'], name

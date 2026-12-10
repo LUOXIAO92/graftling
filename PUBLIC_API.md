@@ -1050,14 +1050,15 @@ Besides these, the Pi owner always reads the worktree, its native Session
 directory, the running Python and installed packages, the linked native
 Home files (never `auth.json`) and a Pi package and Node runtime installed
 under the Home (never the Home, `~/.local`, `~/.local/share`, `~/.local/lib`,
-`~/.local/bin`, `~/.config` or `~/.cache` as a whole); writes only its native directory, the connection socket and (for
-`write`) the worktree and Git common directory; denies reading `agent_dir` and
-the agents data root, and writing `agent_dir`, the Python prefix, the
-packages, that Pi package and Node runtime and `<git_common_directory>/config` and `hooks`.
-Without `api_key_env` and `base_url`, each run writes the selected provider's
-stored entry of `agent_dir/auth.json`, and nothing else, to a new private `0600`
-`auth.json` in its native directory and removes it and Pi's lock when the run
-ends; a login Pi refreshes there is not written back. A `write` child also
+`~/.local/bin`, `~/.config` or `~/.cache` as a whole); writes only its native
+directory, the connection socket and (for `write`) the worktree and Git
+common directory; denies reading `agent_dir` and the agents data root, and
+writing `agent_dir`, the Python prefix, the packages, that Pi package and
+Node runtime and `<git_common_directory>/config` and `hooks`. Without
+`api_key_env` and `base_url`, each run writes the selected provider's stored
+entry of `agent_dir/auth.json`, and nothing else, to a new private `0600`
+`auth.json` in its native directory and removes it and Pi's lock when the
+run ends; a login Pi refreshes there is not written back. A `write` child also
 reads the Git common directory, so it can commit in its worktree. That directory
 is shared: the child can read every branch's objects and refs, other worktrees'
 Git metadata under `<git_common_directory>/worktrees`, and the repository's
