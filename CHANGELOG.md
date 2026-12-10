@@ -13,6 +13,32 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## 0.14.3 (compatible)
+
+### Fixed
+
+- Pi child login: `<native>/agent/auth.json` is no longer a link to the native Home's
+  `auth.json`, and that file is no longer in the child's `allowRead`. Pi 1.9.0 locks the
+  target of a link beside it, inside the denied Home, so the first prompt failed with
+  `EPERM`. Without `api_key_env` and `base_url`, each run now writes a new `0600` regular
+  file holding only the selected provider's stored entry (none when the Home stores no
+  entry for it) and removes it and Pi's `auth.json.lock` when the run ends, however it
+  ends; a send or resume writes it again. A link or file left in a retained execution is
+  removed first, never written through. A login Pi refreshes inside the sandbox is not
+  written back to the Home.
+- Pi model listings (`discover_models`, `pi_destination`) give Pi a private `0600` copy
+  of the native login instead of a link, so a read-only Home no longer blocks Pi's lock.
+- Pi child sandbox: a Pi package and Node runtime installed under the Home (nvm, fnm,
+  volta, asdf, a user npm prefix) are added to `allowRead` and `denyWrite`: the
+  executable entry and its target, the npm package holding it, `node` from the child's
+  `PATH` or the entry's shebang, and the `lib`, `share` and `include` beside that
+  `node`'s `bin`. The Home itself and `~/.local`, `~/.local/share`, `~/.local/lib`,
+  `~/.local/bin`, `~/.config` and `~/.cache` as a whole are never added.
+- `pi_destination`: a listing without the selected model now fails with
+  `ROLE_CONFIG_UNSUPPORTED` naming `provider/model` and pointing at the host's stored Pi
+  login or provider API key variable; the unsupported-destination message remains for a
+  failed listing or a destination that is not a plain http(s) host.
+
 ## 0.14.2 (compatible)
 
 ### Fixed

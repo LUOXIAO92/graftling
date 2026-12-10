@@ -1,0 +1,310 @@
+"""A Pi child's stored login, its Pi and Node under the Home, and the destination diagnosis.
+
+The login is never a link into the native Home: each run writes a private 0600
+file with only the selected provider's entry and removes it when the run ends.
+A Pi package and Node runtime under the Home are readable and write-protected,
+the Home and general user-data directories never as a whole.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import stat
+import sys
+
+import pytest
+
+from graftling.models import discover_models, pi_destination
+from graftling.pi.execution import PiExecution
+from graftling.runtime import RuntimeAdapterError
+from posix_only import SHEBANG, require_posix
+
+
+LOGIN = {'p': {'type': 'oauth', 'access': 'access-p', 'refresh': 'refresh-p'},
+         'other': {'type': 'api_key', 'key': 'other-provider-secret'}}
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty host Home whose native Pi directory stores logins for two providers."""
+    home = tmp_path.resolve() / 'home'
+    (home / '.pi/agent').mkdir(parents=True)
+    (home / '.pi/agent/auth.json').write_text(json.dumps(LOGIN), encoding='utf-8')
+    monkeypatch.setenv('HOME', str(home))
+    return home
+
+
+def execution(tmp_path: Path, home: Path, **fields: object) -> PiExecution:
+    """A read-only Pi child of provider ``p`` whose launch reads the Home's native directory."""
+    root = tmp_path.resolve()
+    (root / 'worktree').mkdir(parents=True, exist_ok=True)
+    directory = root / 'data/native/member'
+    directory.mkdir(parents=True, exist_ok=True)
+    request = {'executable': '/bin/pi', 'provider': 'p', 'model': 'm', 'worktree_path': str(root / 'worktree'),
+               'agent_dir': str(home / '.pi/agent'), 'instructions': '', 'sandbox_python': sys.executable,
+               'sandbox_path': '/usr/bin:/bin', 'worktree_access': 'read', 'provider_domain': 'p.example',
+               **fields}
+    return PiExecution(request, 'task', directory, lambda *a: None, lambda *a: None,
+                       directory / 'trace.jsonl', None)
+
+
+def policy(turn: PiExecution) -> dict:
+    return json.loads((turn.directory / 'pi-policy.json').read_text(encoding='utf-8'))['filesystem']
+
+
+def private_login(turn: PiExecution) -> Path:
+    return turn.trace.with_suffix('.pi') / 'agent/auth.json'
+
+
+def covered(paths: list[str], target: Path) -> bool:
+    """Whether any listed path is ``target`` or a directory containing it."""
+    return any(target.resolve().is_relative_to(Path(path).resolve()) for path in paths)
+
+
+# -- the private login file ---------------------------------------------------------
+
+def test_the_login_is_a_private_file_with_only_the_selected_provider(tmp_path: Path, home: Path) -> None:
+    turn = execution(tmp_path, home)
+    turn.prepare_launch(None)
+    login = private_login(turn)
+    mode = os.lstat(login).st_mode
+    assert stat.S_ISREG(mode) and not login.is_symlink()
+    assert stat.S_IMODE(mode) == 0o600
+    assert json.loads(login.read_text(encoding='utf-8')) == {'p': LOGIN['p']}
+    filesystem = policy(turn)
+    source = home / '.pi/agent'
+    # The native login is never granted; its directory stays denied for reading and writing.
+    assert not covered(filesystem['allowRead'], source / 'auth.json')
+    assert str(source) in filesystem['denyRead'] and str(source) in filesystem['denyWrite']
+
+
+def test_a_link_left_by_an_older_version_is_replaced_and_never_written_through(tmp_path: Path, home: Path) -> None:
+    turn = execution(tmp_path, home)
+    agent = turn.trace.with_suffix('.pi') / 'agent'
+    agent.mkdir(parents=True)
+    (agent / 'auth.json').symlink_to(home / '.pi/agent/auth.json')
+    (agent / 'auth.json.lock').mkdir()
+    before = (home / '.pi/agent/auth.json').read_bytes()
+    turn.prepare_launch(None)
+    assert not (agent / 'auth.json').is_symlink()
+    assert json.loads((agent / 'auth.json').read_text(encoding='utf-8')) == {'p': LOGIN['p']}
+    assert not (agent / 'auth.json.lock').exists()
+    assert (home / '.pi/agent/auth.json').read_bytes() == before
+    assert sorted(path.name for path in (home / '.pi/agent').iterdir()) == ['auth.json']
+
+
+@pytest.mark.parametrize('stored', [None, {'other': LOGIN['other']}, ['p'], 'not json'])
+def test_no_login_file_without_a_stored_entry_for_the_provider(tmp_path: Path, home: Path, stored: object) -> None:
+    auth = home / '.pi/agent/auth.json'
+    if stored is None:
+        auth.unlink()
+    else:
+        auth.write_text(stored if isinstance(stored, str) else json.dumps(stored), encoding='utf-8')
+    turn = execution(tmp_path, home)
+    turn.prepare_launch(None)
+    assert not os.path.lexists(private_login(turn))
+
+
+def test_a_named_key_or_a_route_never_copies_the_stored_login(tmp_path: Path, home: Path,
+                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv('P_TEST_VARIABLE', 'value')
+    keyed = execution(tmp_path / 'keyed', home, api_key_env='P_TEST_VARIABLE')
+    keyed.prepare_launch(None)
+    assert json.loads(private_login(keyed).read_text(encoding='utf-8')) == {
+        'p': {'type': 'api_key', 'key': '$P_TEST_VARIABLE'}}
+    routed = execution(tmp_path / 'routed', home, base_url='http://127.0.0.1:9/v1', provider_api='openai-completions')
+    routed.prepare_launch(None)
+    assert not os.path.lexists(private_login(routed))
+
+
+def fake_pi(path: Path, log: Path, failing: bool) -> None:
+    """Write a Pi RPC stand-in that records the login it sees and locks it as Pi 1.9.0 does."""
+    require_posix(SHEBANG)
+    path.write_text(f'''#!{sys.executable}
+import json, os, stat, sys
+auth = os.path.join(os.environ['PI_CODING_AGENT_DIR'], 'auth.json')
+seen = None
+if os.path.lexists(auth):
+    mode = os.lstat(auth).st_mode
+    seen = {{'link': stat.S_ISLNK(mode), 'mode': stat.S_IMODE(mode), 'content': json.load(open(auth))}}
+    os.mkdir(auth + '.lock')
+json.dump(seen, open({str(log)!r}, 'w'))
+spec = json.load(open(sys.argv[2]))
+session = spec['argv'][spec['argv'].index('--session') + 1]
+for line in sys.stdin:
+    request = json.loads(line)
+    if request.get('type') == 'extension_ui_response':
+        continue
+    def reply(data):
+        print(json.dumps({{'id': request['id'], 'type': 'response', 'success': True, 'data': data}}), flush=True)
+    kind = request['type']
+    if kind == 'get_state':
+        reply({{'sessionId': 's1', 'sessionFile': session, 'model': {{'provider': 'p', 'id': 'm'}}}})
+    elif kind == 'get_entries':
+        reply({{'entries': [], 'leafId': None}})
+    elif kind == 'prompt':
+        reply({{'disposition': 'started'}})
+        message = {{'role': 'assistant', 'content': [{{'type': 'text', 'text': 'done'}}],
+                   'stopReason': {'"error"' if failing else '"stop"'}, 'errorMessage': 'provider refused'}}
+        print(json.dumps({{'type': 'message_end', 'message': message}}), flush=True)
+        print(json.dumps({{'type': 'agent_settled'}}), flush=True)
+    else:
+        reply({{}})
+''', encoding='utf-8')
+    path.chmod(0o755)
+
+
+@pytest.mark.parametrize('failing', [False, True], ids=['completed', 'provider-failed'])
+def test_each_run_removes_its_login_and_lock_when_it_ends(tmp_path: Path, home: Path, failing: bool) -> None:
+    log = tmp_path / 'seen.json'
+    fake_pi(tmp_path / 'fake-pi', log, failing)
+    turn = execution(tmp_path, home, sandbox_python=str(tmp_path / 'fake-pi'))
+    if failing:
+        with pytest.raises(RuntimeAdapterError) as failed:
+            turn.run()
+        assert failed.value.code == 'RUNTIME_PROVIDER_FAILED'
+    else:
+        assert turn.run()['outcome'] == 'completed'
+    # The running Pi read a private regular file of only its provider.
+    assert json.loads(log.read_text()) == {'link': False, 'mode': 0o600, 'content': {'p': LOGIN['p']}}
+    agent = private_login(turn).parent
+    assert not os.path.lexists(agent / 'auth.json') and not os.path.lexists(agent / 'auth.json.lock')
+    assert json.loads((home / '.pi/agent/auth.json').read_text()) == LOGIN
+    # A later send or resume projects it again.
+    again = execution(tmp_path, home)
+    again.prepare_launch(None)
+    assert json.loads(private_login(again).read_text(encoding='utf-8')) == {'p': LOGIN['p']}
+
+
+def test_a_launch_that_fails_after_preparing_leaves_no_login(tmp_path: Path, home: Path) -> None:
+    turn = execution(tmp_path, home, sandbox_python=str(tmp_path / 'missing-python'))
+    with pytest.raises(OSError):
+        turn.run()
+    assert not os.path.lexists(private_login(turn))
+
+
+# -- listings ---------------------------------------------------------------------
+
+def fake_listing(directory: Path, log: Path, models: list[dict]) -> None:
+    """A ``pi`` answering get_available_models; records the auth.json it was given."""
+    require_posix(SHEBANG)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / 'pi').write_text(f'''#!{sys.executable}
+import json, os, stat, sys
+sys.stdin.readline()
+auth = os.path.join(os.environ['PI_CODING_AGENT_DIR'], 'auth.json')
+seen = None
+if os.path.lexists(auth):
+    mode = os.lstat(auth).st_mode
+    seen = {{'link': stat.S_ISLNK(mode), 'mode': stat.S_IMODE(mode), 'content': json.load(open(auth))}}
+    os.mkdir(auth + '.lock')
+with open({str(log)!r}, 'a') as stream:
+    stream.write(json.dumps(seen) + '\\n')
+print(json.dumps({{'id': 'models', 'type': 'response', 'success': True, 'data': {{'models': {models!r}}}}}))
+''', encoding='utf-8')
+    (directory / 'pi').chmod(0o755)
+
+
+def test_listings_get_a_private_copy_of_the_login_beside_a_read_only_home(tmp_path: Path, home: Path,
+                                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    log = tmp_path / 'listings.jsonl'
+    fake_listing(tmp_path / 'bin', log, [{'provider': 'p', 'id': 'm', 'baseUrl': 'https://api.p.example/v1'}])
+    monkeypatch.setenv('PATH', f"{tmp_path / 'bin'}:/usr/bin:/bin")
+    native = home / '.pi/agent'
+    native.chmod(0o500)
+    try:
+        assert pi_destination(str(tmp_path / 'bin/pi'), str(native), 'p', 'm') == 'api.p.example'
+        assert discover_models({'runtime': 'pi', 'home': str(native)})['status'] == 'available'
+    finally:
+        native.chmod(0o700)
+    destination, catalog = (json.loads(line) for line in log.read_text().splitlines())
+    assert destination == {'link': False, 'mode': 0o600, 'content': {'p': LOGIN['p']}}
+    assert catalog == {'link': False, 'mode': 0o600, 'content': LOGIN}
+    assert sorted(path.name for path in native.iterdir()) == ['auth.json']
+
+
+@pytest.mark.parametrize('models, message', [
+    ([{'provider': 'other', 'id': 'm', 'baseUrl': 'https://api.other.example'}],
+     "Pi lists no available model 'p/m' in the host environment "
+     '(check stored Pi login or provider API key environment variable).'),
+    ([{'provider': 'p', 'id': 'm', 'baseUrl': 'file:///etc/passwd'}],
+     'Pi did not expose a supported native destination for the selected provider/model.'),
+    ([{'provider': 'p', 'id': 'm', 'baseUrl': 'https://user:pw@api.p.example'}],
+     'Pi did not expose a supported native destination for the selected provider/model.'),
+], ids=['not-listed', 'not-http', 'userinfo'])
+def test_pi_destination_tells_an_unlisted_model_from_an_unsupported_destination(
+    tmp_path: Path, home: Path, models: list[dict], message: str,
+) -> None:
+    fake_listing(tmp_path / 'bin', tmp_path / 'log.jsonl', models)
+    with pytest.raises(RuntimeAdapterError) as refused:
+        pi_destination(str(tmp_path / 'bin/pi'), str(home / '.pi/agent'), 'p', 'm')
+    assert (refused.value.code, refused.value.message) == ('ROLE_CONFIG_UNSUPPORTED', message)
+    assert 'access-p' not in refused.value.message and 'secret' not in refused.value.message
+
+
+def test_a_failed_listing_keeps_the_unsupported_destination_message(tmp_path: Path, home: Path) -> None:
+    with pytest.raises(RuntimeAdapterError) as refused:
+        pi_destination(str(tmp_path / 'missing-pi'), str(home / '.pi/agent'), 'p', 'm')
+    assert refused.value.message == 'Pi did not expose a supported native destination for the selected provider/model.'
+
+
+# -- Pi and Node installed under the Home -------------------------------------------
+
+def install_under_home(home: Path, prefix: Path) -> tuple[Path, Path]:
+    """Lay out an nvm-like Node prefix with a scoped Pi package and its bin link."""
+    (prefix / 'bin').mkdir(parents=True)
+    (prefix / 'include/node').mkdir(parents=True)
+    (prefix / 'share/man').mkdir(parents=True)
+    package = prefix / 'lib/node_modules/@scope/pi-coding-agent'
+    (package / 'dist').mkdir(parents=True)
+    cli = package / 'dist/cli.js'
+    cli.write_text('#!/usr/bin/env node\n', encoding='utf-8')
+    (prefix / 'bin/node').write_text('', encoding='utf-8')
+    (prefix / 'bin/node').chmod(0o755)
+    entry = prefix / 'bin/pi'
+    entry.symlink_to(Path('../lib/node_modules/@scope/pi-coding-agent/dist/cli.js'))
+    return entry, package
+
+
+def test_pi_and_node_under_the_home_are_readable_and_write_protected(tmp_path: Path, home: Path) -> None:
+    prefix = home / '.nvm/versions/node/v22.1.0'
+    entry, package = install_under_home(home, prefix)
+    turn = execution(tmp_path, home, executable=str(entry), sandbox_path=f'{prefix / "bin"}:/usr/bin:/bin')
+    turn.prepare_launch(None)
+    filesystem = policy(turn)
+    expected = [entry, package / 'dist/cli.js', package, prefix / 'bin/node',
+                prefix / 'lib', prefix / 'share', prefix / 'include']
+    for path in expected:
+        assert str(path) in filesystem['allowRead'], path
+        assert str(path) in filesystem['denyWrite'], path
+    assert len(filesystem['allowRead']) == len(set(filesystem['allowRead']))
+    # Nothing that holds the Home's other data is granted as a whole.
+    for broad in (home, *home.parents, home / '.nvm', home / '.local', home / '.config'):
+        assert str(broad) not in filesystem['allowRead']
+
+
+def test_a_user_prefix_never_grants_the_general_user_data_directories(tmp_path: Path, home: Path) -> None:
+    local = home / '.local'
+    (local / 'share').mkdir(parents=True)
+    (home / '.config').mkdir()
+    entry, package = install_under_home(home, local)
+    # An unscoped package and a node found through an absolute shebang.
+    node = home / 'tools/node-v22/bin/node'
+    node.parent.mkdir(parents=True)
+    node.write_text('', encoding='utf-8')
+    node.chmod(0o755)
+    (node.parent.parent / 'lib').mkdir()
+    flat = local / 'lib/node_modules/pi/cli.js'
+    flat.parent.mkdir(parents=True)
+    flat.write_text(f'#!{node}\n', encoding='utf-8')
+    entry.unlink()
+    entry.symlink_to(flat)
+    turn = execution(tmp_path, home, executable=str(entry), sandbox_path='/usr/bin:/bin')
+    turn.prepare_launch(None)
+    filesystem = policy(turn)
+    for path in (entry, flat, flat.parent, node, node.parent.parent / 'lib'):
+        assert str(path) in filesystem['allowRead'] and str(path) in filesystem['denyWrite'], path
+    for broad in (home, *home.parents, local, local / 'share', local / 'lib', local / 'bin', home / '.config'):
+        assert str(broad) not in filesystem['allowRead'], broad

@@ -240,9 +240,33 @@ def write_key_reference(agent: Path, provider: str, api_key_env: str) -> None:
     command line or in a file. Exclusive creation refuses a remaining entry,
     so a link is never written through.
     """
-    descriptor = os.open(agent / 'auth.json', os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    write_private(agent / 'auth.json', json.dumps({provider: {'type': 'api_key', 'key': '$' + api_key_env}}))
+
+
+def write_private(path: Path, text: str) -> None:
+    """Create ``path`` as a new regular file readable only by this user and write ``text``.
+
+    Exclusive creation refuses a remaining entry, so a link is never written through.
+    """
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
-        json.dump({provider: {'type': 'api_key', 'key': '$' + api_key_env}}, stream)
+        stream.write(text)
+
+
+def stored_login(auth: Path, provider: str) -> dict | None:
+    """Return ``{provider: entry}`` from Pi's stored login file ``auth``, or ``None``.
+
+    ``None`` when the file is missing or unreadable, is not a JSON object, or
+    holds no entry for ``provider``. The other providers' entries are never
+    returned.
+    """
+    try:
+        document = json.loads(Path(auth).read_text(encoding='utf-8'))
+    except (OSError, UnicodeError, ValueError):
+        return None
+    if isinstance(document, dict) and provider in document:
+        return {provider: document[provider]}
+    return None
 
 
 def _private_catalog(home: Path, agent: Path) -> None:
@@ -266,20 +290,24 @@ def _pi_available_models(executable: str, home: Path, cwd: Path, *selection: str
 
     Pi creates its stores in the directory it runs on and installs that
     directory's configured packages outside any sandbox, so it never runs on
-    ``home``. ``api_key_env`` becomes the private ``auth.json``; without one a
-    link gives Pi the native login, which it locks beside the link and reads
-    through, writing only when a login changes. ``without`` names one variable
+    ``home``. ``api_key_env`` becomes the private ``auth.json``; without one Pi
+    gets a private copy of the native login, a ``0600`` regular file holding
+    only ``provider``'s entry when ``provider`` is given and stored, else the
+    whole file. Pi locks it beside the copy, so ``home`` may be read-only, and
+    a login Pi refreshes there is not written back. ``without`` names one variable
     removed from Pi's environment for this listing; ``only`` names the sole
     credential-class variables left in it.
     """
-    # The private agent directory links the native login and models (Windows: Developer Mode).
+    # The private agent directory links the native models (Windows: Developer Mode).
     require_symbolic_links('Pi')
     agent = cwd / 'agent'
     agent.mkdir()
     if api_key_env:
         write_key_reference(agent, provider, api_key_env)
     elif (home / 'auth.json').exists():
-        (agent / 'auth.json').symlink_to((home / 'auth.json').resolve())
+        login = stored_login(home / 'auth.json', provider) if provider else None
+        write_private(agent / 'auth.json', json.dumps(login) if login is not None
+                       else (home / 'auth.json').read_text(encoding='utf-8'))
     _private_catalog(home, agent)
     environment = _environment({'home': agent}, 'PI_CODING_AGENT_DIR')
     if without:
@@ -391,11 +419,18 @@ def pi_destination(executable: str, home: str, provider: str, model: str, api_ke
     that only that key authenticates is listed; without one the native login
     decides. Extension-only or unavailable models, and destinations that are
     not plain http(s) hosts, are refused rather than launched under another
-    provider's network grants.
+    provider's network grants. A listing without the model names it and points
+    at the host's Pi login and key variable; a failed listing or a destination
+    that is not a plain http(s) host gets the unsupported-destination message.
+    No message carries a credential value.
     """
     from urllib.parse import urlsplit
     from graftling.runtime import RuntimeAdapterError, credential_environment
 
+    unsupported = RuntimeAdapterError(
+        'ROLE_CONFIG_UNSUPPORTED',
+        'Pi did not expose a supported native destination for the selected provider/model.',
+    )
     try:
         if api_key_env:
             credential_environment(api_key_env)
@@ -403,17 +438,24 @@ def pi_destination(executable: str, home: str, provider: str, model: str, api_ke
             models = _pi_available_models(executable, Path(home), Path(directory),
                                           '--provider', provider, '--model', model,
                                           provider=provider, api_key_env=api_key_env)
-        selected = next(item for item in models if (item['provider'], item['id']) == (provider, model))
+        selected = next((item for item in models if isinstance(item, dict)
+                         and (item.get('provider'), item.get('id')) == (provider, model)), None)
+    except Exception:
+        raise unsupported from None
+    if selected is None:
+        raise RuntimeAdapterError(
+            'ROLE_CONFIG_UNSUPPORTED',
+            f"Pi lists no available model '{provider}/{model}' in the host environment "
+            '(check stored Pi login or provider API key environment variable).',
+        )
+    try:
         destination = urlsplit(selected['baseUrl'])
         if (destination.scheme not in {'http', 'https'} or not destination.hostname
                 or destination.username or destination.password):
             raise ValueError('Unsupported destination')
         return destination.hostname
     except Exception:
-        raise RuntimeAdapterError(
-            'ROLE_CONFIG_UNSUPPORTED',
-            'Pi did not expose a supported native destination for the selected provider/model.',
-        ) from None
+        raise unsupported from None
 
 
 def _pi_catalog(connection: Mapping[str, Any], cwd: Path) -> dict:

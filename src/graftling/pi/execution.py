@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -24,7 +25,7 @@ import uuid
 
 from graftling.links import require_symbolic_links
 from graftling.durable import replace_durably
-from graftling.models import pi_default_keys, write_key_reference
+from graftling.models import pi_default_keys, stored_login, write_key_reference, write_private
 from graftling.approval import REVIEW_METHOD, review_failed
 from graftling.review import build_request, record_decision, review_call
 from graftling.child_env import child_environment, consumer_environment
@@ -114,6 +115,70 @@ def child_path(sandbox_path: str) -> str:
     return str(Path(sys.executable).parent) + os.pathsep + sandbox_path
 
 
+def runtime_read_paths(executable: str, search_path: str) -> list[str]:
+    """Return the Pi package and Node runtime under the Home a sandboxed Pi must read.
+
+    The sandbox denies reading the Home, where nvm, fnm, volta, asdf or a user
+    npm prefix install them. Listed, without repeats: the ``executable`` entry
+    and its resolved target, the npm package holding that target
+    (``node_modules/@scope/pkg`` or ``node_modules/pkg``, else its directory),
+    and ``node`` from ``search_path`` or the entry's absolute shebang
+    interpreter, resolved, with the ``lib``, ``share`` and ``include``
+    directories beside its ``bin``. Only paths strictly inside the Home are
+    returned, never the Home itself or a directory of general user data
+    (``~/.local``, ``~/.local/share``, ``~/.local/lib``, ``~/.config``,
+    ``~/.cache``); paths outside the Home are readable already.
+    """
+    home = Path.home().resolve()
+    broad = {home / name for name in ('.local', '.local/share', '.local/lib', '.local/bin', '.config', '.cache')}
+    found: list[Path] = []
+
+    def add(path: Path) -> None:
+        """Keep ``path``, its directories resolved and a final link itself unresolved."""
+        path = path.parent.resolve() / path.name
+        if path.is_relative_to(home) and path != home and path not in broad and path.exists():
+            found.append(path)
+
+    entry = Path(executable) if Path(executable).is_absolute() else None
+    if entry is None:
+        located = shutil.which(executable, path=search_path)
+        entry = Path(located) if located else None
+    interpreters: list[Path] = []
+    if entry is not None and entry.exists():
+        target = entry.resolve()
+        add(entry)
+        add(target)
+        parts = target.parts
+        if 'node_modules' in parts[:-1]:
+            index = len(parts) - 1 - parts[::-1].index('node_modules', 1)
+            package = parts[:index + (3 if parts[index + 1].startswith('@') and index + 2 < len(parts) else 2)]
+            add(Path(*package))
+        else:
+            add(target.parent)
+        try:
+            with target.open('rb') as stream:
+                first = stream.readline(512)
+        except OSError:
+            first = b''
+        if first.startswith(b'#!'):
+            words = first[2:].decode('utf-8', 'replace').split()
+            if words and Path(words[0]).is_absolute():
+                interpreters.append(Path(words[0]))
+    node = shutil.which('node', path=search_path)
+    if node:
+        interpreters.append(Path(node))
+    for interpreter in interpreters:
+        if not interpreter.exists():
+            continue
+        binary = interpreter.resolve()
+        add(interpreter)
+        add(binary)
+        if binary.parent.name == 'bin':
+            for name in ('lib', 'share', 'include'):
+                add(binary.parent.parent / name)
+    return list(dict.fromkeys(str(path) for path in found))
+
+
 class AckLost(RuntimeAdapterError):
     """Pi got a command and did not acknowledge it, so it may have acted on it."""
 
@@ -187,6 +252,8 @@ class PiExecution:
         self.archive_private_paths: Iterable[Path | str] = ()
         # Installed control code the sandboxed child reads but never rewrites.
         self.packages = [str(Path(__file__).resolve().parents[1])]
+        # The native agent directory holding this run's private auth.json, once prepared.
+        self.native_agent: Path | None = None
         self.agent = None
         self.parent_notice = None
         self.agent_call = None
@@ -349,16 +416,18 @@ class PiExecution:
         if address is not None:
             read.append(address)
             write.append(address)
-        override = bool(request.get('base_url') or request.get('api_key_env'))
-        if override:
-            # Retained executions may contain links created by older versions.
-            # Unlink the private entry, never write through it into the native Home.
-            (agent / 'auth.json').unlink(missing_ok=True)
+        # The login is this run's private file, never a link to the native one:
+        # Pi locks the target of a link beside it, inside the denied native Home.
+        # Retained executions may hold a link or a file left by older versions or
+        # an ended run; unlink it, never write through it into the native Home.
+        self.native_agent = agent
+        self.discard_login()
+        if request.get('base_url'):
             (agent / 'models.json').unlink(missing_ok=True)
-        for name in ('settings.json', 'models.json', 'auth.json', 'trust.json', 'keybindings.json', 'npm', 'extensions',
+        for name in ('settings.json', 'models.json', 'trust.json', 'keybindings.json', 'npm', 'extensions',
                      'skills', 'prompts', 'themes', 'mcp.json', 'AGENTS.md',
                      'AGENTS.override.md', 'AGENTS.MD', 'CLAUDE.md', 'CLAUDE.MD', 'SYSTEM.md', 'APPEND_SYSTEM.md'):
-            if (override and name == 'auth.json') or (request.get('base_url') and name == 'models.json'):
+            if request.get('base_url') and name == 'models.json':
                 continue
             original = source / name
             link = agent / name
@@ -369,6 +438,13 @@ class PiExecution:
         provider = request['provider']
         if request.get('api_key_env'):
             write_key_reference(agent, provider, request['api_key_env'])
+        elif not request.get('base_url'):
+            # Read outside the sandbox; the child gets only the selected provider's entry.
+            login = stored_login(source / 'auth.json', provider)
+            if login is not None:
+                write_private(agent / 'auth.json', json.dumps(login))
+        installed = runtime_read_paths(request['executable'], child_path(request['sandbox_path']))
+        read.extend(installed)
         if request.get('base_url'):
             # Only an explicit route needs a model overlay. Key-only overrides
             # retain the native definitions; the private auth.json outranks their keys.
@@ -386,7 +462,7 @@ class PiExecution:
             write.extend((str(worktree), git))
         write.extend(request.get('write_paths', ()))
         read.extend(request.get('read_paths', ()))
-        protected = [str(source), str(Path(sys.prefix).resolve()), *self.packages]
+        protected = [str(source), str(Path(sys.prefix).resolve()), *self.packages, *installed]
         if git:
             # A writable worktree must not rewrite Git's own config or hooks.
             protected += [str(Path(git) / 'config'), str(Path(git) / 'hooks')]
@@ -508,6 +584,21 @@ class PiExecution:
         env[MEMBER_RUN_ENV] = self.member_marker
         return [request['sandbox_python'], str(Path(__file__).with_name('launch.py')), str(spec)], env
 
+    def discard_login(self) -> None:
+        """Remove this run's private ``auth.json`` and Pi's lock beside it, if prepared.
+
+        Never follows a link: a linked entry is removed, not its target.
+        """
+        agent = self.native_agent
+        if agent is None:
+            return
+        (agent / 'auth.json').unlink(missing_ok=True)
+        lock = agent / 'auth.json.lock'
+        if lock.is_dir() and not lock.is_symlink():
+            shutil.rmtree(lock)
+        else:
+            lock.unlink(missing_ok=True)
+
     def provider_domain(self, source: Path, provider: str) -> str:
         """Read the selected model's destination from Pi's own catalog in ``source``."""
         from graftling.models import pi_destination
@@ -579,6 +670,9 @@ class PiExecution:
         collector = None
         with ExitStack() as resources:
             address = resources.enter_context(self.bind_connection())
+            # Whatever ends this run, after Pi itself has stopped, no login stays on disk;
+            # a later send or resume projects it again.
+            resources.callback(self.discard_login)
             argv, env = self.prepare_launch(address)
             stderr = resources.enter_context((self.directory / 'stderr.log').open('a', encoding='utf-8'))
             stderr_offset = stderr.tell()
