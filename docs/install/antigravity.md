@@ -331,9 +331,18 @@ model, shown as `resolved_model` in `status`. `reasoning_effort` sets agy's thin
 (method `session/request_permission`, agy's options unchanged) and `reply` answers it with
 `{"optionId": "allow"}`, `{"optionId": "deny"}` or `{"outcome": "cancelled"}`. A parent
 approves one request at a time (an `allow_always` option is refused). agy also asks before
-each MCP tool call, including the child's own `subagents` calls. A connection's reviewer,
-when set, is asked first and can approve only that one request, never a run outside agy's
-sandbox (`BypassSandbox`), which stays with the parent.
+each MCP tool call, including the child's own `subagents` calls. When `mode` is `"auto"`
+and no reviewer is configured, graftling answers `session/request_permission` locally
+(preferring `allow_always`, else `allow_once`) without notifying the parent for calls
+targeting only the child's own managed MCP server and its declared tools (`subagents` and
+any extra host tools on that server, whether invoked directly as `mcp_<server>_<tool>` or
+through `call_mcp_tool`), provided the call does not bypass agy's sandbox
+(`BypassSandbox`) and agy offers an allow option; this path is verified by unit and
+stand-in tests and has not yet been observed in a real `agy acp` session. Other MCP
+servers, undeclared tools, other session modes, missing allow options, and `BypassSandbox`
+requests still wait for the parent. A connection's reviewer, when set, is always asked
+first (including in `"auto"` mode) and can approve only that one request, never a run
+outside agy's sandbox (`BypassSandbox`), which stays with the parent.
 
 **Limits.**
 

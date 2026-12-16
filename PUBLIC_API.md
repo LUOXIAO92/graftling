@@ -680,6 +680,7 @@ underscore methods and attributes stay internal.
 | `DshExecution` | `prepare_launch()` | the launch environment, with the profile written |
 | `AntigravityExecution` | `bind_connection()`, `connection_environment(address)` | a context manager giving the address (or `None`), and the variables that name it to the member's MCP server (unreleased, 682) |
 | `AntigravityExecution` | `mcp_servers(address)` | the ACP `mcpServers` list of `session/new` and `session/load` (unreleased, 682) |
+| `AntigravityExecution` | `own_mcp_tools()` | `frozenset[str]` of tool names exposed on `mcp_server` (default `frozenset({'subagents', *self.extra_tools})`); used for `mode == 'auto'` local approval of the child's own managed MCP channel (0.14.4) |
 | `AntigravityExecution` | `archive_collector()` | the collector for the bound Session, or `None` (unreleased, 682) |
 | `AntigravityExecution` | `record_process(pid, outcome=None)` | receives process facts, after the driver recorded them for the Run (unreleased, 682) |
 
@@ -1554,11 +1555,30 @@ given as `AntigravityDriver(..., execution=)`: `mcp_server` names the entry,
 `bind_connection()` opens the channel (by default `agents_connection` with the
 execution's `extra_tools`), `connection_environment(address)` returns the variables that
 name it (by default `GRAFTLING_CONNECTION` and, with extra tools, `GRAFTLING_EXTRA_TOOLS`),
-and `mcp_servers(address)` builds the whole list, adding `GRAFTLING_NATIVE_RUNTIME` and the
-member run marker to `connection_environment`'s variables. The driver binds `archive`,
+`mcp_servers(address)` builds the whole list, adding `GRAFTLING_NATIVE_RUNTIME` and the
+member run marker to `connection_environment`'s variables, and `own_mcp_tools()` (0.14.4)
+returns the `frozenset[str]` of tool names exposed on `mcp_server` (default
+`frozenset({'subagents', *self.extra_tools})`; a subclass that replaces `mcp_servers`
+overrides it to declare the exact tools served on `mcp_server`). The driver binds `archive`,
 `extra_fields`, `agent_call` and `parent_notice` before `run()`, and calls the execution's
 own `record_process` after recording each process fact for the Run; a subclass's
 `archive_collector()` may add header fields of its own.
+
+**Approvals (0.14.4).** By default, each `session/request_permission` from `agy acp` waits
+for the parent (`requests` / `reply`), or goes to a configured `review` reviewer first
+(which may approve only `allow_once` and never a `BypassSandbox: true` call). Since 0.14.4,
+when no `review` is configured and the launch `mode` is `'auto'`, a
+`session/request_permission` whose `toolCall` targets `mcp_server` and a tool in
+`own_mcp_tools()` — either as direct tool name `mcp_<mcp_server>_<tool>` or as
+`call_mcp_tool` with matching, non-conflicting `ServerName` and `ToolName` in `rawInput` /
+`args` — and does not set `BypassSandbox: true` is answered locally without holding in
+`pending` or firing `parent_notice`, selecting `allow_always` when offered else
+`allow_once` (and falling back to the parent when neither allow option is offered). Any
+configured `review` (whether allow, deny, escalate or failure), any `mode != 'auto'`, any
+other MCP server, any tool outside `own_mcp_tools()`, any conflicting or malformed
+`call_mcp_tool` payload, and any `BypassSandbox: true` request keeps the existing
+review/parent-approval path unchanged. Verified by unit and stand-in
+(`tests/agy_acp_standin.py`) tests; not yet observed on a real `agy acp` session.
 
 **Environment.** The child environment rule of 3.1 (so no `ANTIGRAVITY_*` variable), without
 any inherited `GRAFTLING_CONNECTION`, `AGENTS_CONNECTION` or installed consumer's
@@ -3024,9 +3044,16 @@ Recorded classifications:
   non-empty string `reason` returned by an authenticated host's `prepare` reply while
   keeping an omitted `decision` (such as `{"prepared": true}`) answering
   `{"decision": "allow"}` and failing closed with `deny` on non-object replies,
-  unsupported decisions, or invalid `reason` types. Existing hosts and callers keep
-  unchanged behaviour; a GraphTraj on 0.14.x keeps `graftling>=0.14.0,<0.15` (and raises
-  its lower bound to `0.14.4` when relying on 0.14.4 behaviour).
+  unsupported decisions, or invalid `reason` types; and `AntigravityExecution` (1.3, 1.9)
+  adds the overridable `own_mcp_tools()` hook (default `frozenset({'subagents',
+  *self.extra_tools})`) and, when no `review` is configured and `mode == 'auto'`, locally
+  answers `session/request_permission` for non-`BypassSandbox` calls to `own_mcp_tools()` on
+  `mcp_server` (`mcp_<server>_<tool>` or non-conflicting `call_mcp_tool`) using
+  `allow_always` then `allow_once` without holding for the parent, while keeping configured
+  reviewers, non-`auto` modes, other MCP servers, undeclared tools, missing allow options
+  and `BypassSandbox` requests on the existing approval path. Existing hosts and callers
+  keep unchanged behaviour; a GraphTraj on 0.14.x keeps `graftling>=0.14.0,<0.15` (and
+  raises its lower bound to `0.14.4` when relying on 0.14.4 behaviour).
 - 0.14.3 is compatible (patch release): a Pi child's stored login is a private `0600`
   file holding only the selected provider's entry, removed when each run ends, instead of
   a link into the native Home; a Pi package and Node runtime under the Home are readable

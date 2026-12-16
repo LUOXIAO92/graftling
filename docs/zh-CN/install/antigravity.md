@@ -155,7 +155,7 @@ Sidecar ID 由项目绝对路径派生，因此每个项目各有一份独立配
 
 **模型查询与选择**：对 `"runtime": "antigravity"` 调用 `models` 会拉起一个全新的临时 `agy acp` 查询当前登录态支持的模型（不发送提示词，因此不消耗模型配额；`agy` 可能会留下一条空 Session 记录）。`create` 严格运行你指定的 `model`，不匹配则直接报错；未指定时使用 `agy` 当前默认模型，并在 `status` 中显示为 `resolved_model`。`reasoning_effort` 用于设置 `agy` 的思考等级（`low`、`medium`、`high`、`xhigh`）。
 
-**权限审批**：`agy` 的权限请求会挂起等待父节点处理：`requests` 原样展示每条请求（方法名为 `session/request_permission`，保留 `agy` 原始选项），`reply` 通过 `{"optionId": "allow"}`、`{"optionId": "deny"}` 或 `{"outcome": "cancelled"}` 作答。父节点每次仅批准单次请求（`allow_always` 选项会被拒绝）。`agy` 在每次调用 MCP 工具（包括子 Agent 自身的 `subagents` 调用）前同样会发起审批。若连接配置了审查器（reviewer），会先询问审查器，但审查器至多只能单次放行常规请求，绝无权批准脱离 `agy` 沙盒运行（`BypassSandbox`）——越出沙盒的请求一律交由父节点亲自裁定。
+**权限审批**：`agy` 的权限请求会挂起等待父节点处理：`requests` 原样展示每条请求（方法名为 `session/request_permission`，保留 `agy` 原始选项），`reply` 通过 `{"optionId": "allow"}`、`{"optionId": "deny"}` 或 `{"outcome": "cancelled"}` 作答。父节点每次仅批准单次请求（`allow_always` 选项会被拒绝）。`agy` 在每次调用 MCP 工具（包括子 Agent 自身的 `subagents` 调用）前同样会发起审批。当 `mode` 为 `"auto"` 且未配置审查器时，若请求仅针对该子 Agent 自身的受控宿主 MCP 服务器及其声明的工具（`subagents` 与该服务器上的额外宿主工具，兼容直接工具名 `mcp_<server>_<tool>` 与 `call_mcp_tool` 形态）、未脱离 `agy` 沙盒（非 `BypassSandbox`）且 `agy` 提供了可用放行选项，graftling 会在本地直接应答放行（优先 `allow_always`，否则 `allow_once`），不挂起也不通知父节点；该路径目前由单元测试与替身测试验证，尚未在真实 `agy acp` 会话中实测。其他 MCP 服务器、未声明工具、其他会话模式、无可用放行选项以及 `BypassSandbox` 请求仍一律等待父节点审批。若连接配置了审查器（reviewer），无论是否处于 `"auto"` 模式都会先询问审查器，但审查器至多只能单次放行常规请求，绝无权批准脱离 `agy` 沙盒运行（`BypassSandbox`）——越出沙盒的请求一律交由父节点亲自裁定。
 
 **限制**：
 

@@ -307,8 +307,9 @@ class AntigravityExecution:
     permission ``cancelled`` and keeps ownership until agy ends the turn and its process.
 
     A consumer may subclass it (PUBLIC_API.md 1.3) and replace ``bind_connection``,
-    ``connection_environment``, ``mcp_servers``, ``archive_collector`` and
-    ``record_process``, and set ``mcp_server`` and ``extra_tools``.
+    ``connection_environment``, ``mcp_servers``, ``own_mcp_tools``,
+    ``archive_collector`` and ``record_process``, and set ``mcp_server`` and
+    ``extra_tools``.
     """
 
     # The name of the member's MCP server in ``mcpServers``: agy names its tools
@@ -395,6 +396,10 @@ class AntigravityExecution:
                  'args': ['-I', '-m', 'graftling.mcp'],
                  'env': [{'name': name, 'value': value} for name, value in environment.items()]}]
 
+    def own_mcp_tools(self) -> frozenset[str]:
+        """Tool names exposed on this execution's own managed MCP server ``mcp_server``."""
+        return frozenset({'subagents', *self.extra_tools})
+
     def _choose_model(self, result: Mapping[str, Any]) -> None:
         """Run exactly the requested model (never another), else agy's current one."""
         models, current = offered_models(result)
@@ -453,7 +458,7 @@ class AntigravityExecution:
         threading.Thread(target=self._permission, args=(message,), daemon=True).start()
 
     def _permission(self, message: dict) -> None:
-        """Review (when a reviewer is set) or hold one native permission request for the parent."""
+        """Review (when set), locally allow own MCP calls in auto mode, or hold for the parent."""
         params = message.get('params') or {}
         token = uuid.uuid4().hex
         details = {'session': self.session, 'execution_id': self.execution_id, 'request_id': message['id'],
@@ -474,6 +479,13 @@ class AntigravityExecution:
                 self._answer(message['id'], {'outcome': {'outcome': 'selected', 'optionId': option}})
                 return
             details['params'] = {**params, 'review': {'decision': decision['decision'], 'reason': decision['reason']}}
+        elif self.request.get('mode') == 'auto' and self._is_own_mcp_call(params):
+            option = _option(params, 'allow_always')
+            if option is None:
+                option = _option(params, 'allow_once')
+            if option is not None:
+                self._answer(message['id'], {'outcome': {'outcome': 'selected', 'optionId': option}})
+                return
         with self.lock:
             if self.stopping.is_set():
                 self._answer(message['id'], {'outcome': {'outcome': 'cancelled'}})
@@ -481,6 +493,30 @@ class AntigravityExecution:
             self.pending[token] = details
         if self.parent_notice is not None:
             self.parent_notice(details)
+
+    def _is_own_mcp_call(self, params: Mapping[str, Any]) -> bool:
+        """Whether ``params`` calls one of ``own_mcp_tools()`` on ``mcp_server`` inside the sandbox."""
+        if not isinstance(params, Mapping) or _bypasses_sandbox(params):
+            return False
+        server = self.mcp_server
+        if not isinstance(server, str) or not server:
+            return False
+        tools = frozenset(tool for tool in self.own_mcp_tools() if isinstance(tool, str) and tool)
+        if not tools:
+            return False
+        call = params.get('toolCall')
+        if not isinstance(call, Mapping):
+            return False
+        name = call.get('name')
+        if not isinstance(name, str) or not name:
+            return False
+        prefix = f'mcp_{server}_'
+        if name.startswith(prefix):
+            return name[len(prefix):] in tools
+        if name != 'call_mcp_tool':
+            return False
+        target = _mcp_call_target(call)
+        return target is not None and target[0] == server and target[1] in tools
 
     def _ask_reviewer(self, params: Mapping[str, Any]) -> dict:
         """The reviewer's decision on one tool call; any failure is a failed review (escalate)."""
@@ -702,6 +738,29 @@ def _bypasses_sandbox(params: Mapping[str, Any]) -> bool:
     call = params.get('toolCall') if isinstance(params.get('toolCall'), Mapping) else {}
     return any(isinstance(value, Mapping) and value.get('BypassSandbox') is True
                for value in (call.get('rawInput'), call.get('args')))
+
+
+def _mcp_call_target(call: Mapping[str, Any]) -> tuple[str, str] | None:
+    """Return ``(server, tool)`` for a ``call_mcp_tool`` payload, or ``None`` if absent, invalid or conflicting."""
+    raw_input, args = call.get('rawInput'), call.get('args')
+    if (raw_input is not None and not isinstance(raw_input, Mapping)) or (
+        args is not None and not isinstance(args, Mapping)
+    ):
+        return None
+    mappings = [value for value in (raw_input, args) if isinstance(value, Mapping)]
+    if not mappings:
+        return None
+    servers = [value['ServerName'] for value in mappings if 'ServerName' in value]
+    tools = [value['ToolName'] for value in mappings if 'ToolName' in value]
+    if not servers or not tools:
+        return None
+    if not all(isinstance(item, str) and item for item in (*servers, *tools)):
+        return None
+    if len(set(servers)) != 1 or len(set(tools)) != 1:
+        return None
+    if not any('ServerName' in value and 'ToolName' in value for value in mappings):
+        return None
+    return servers[0], tools[0]
 
 
 def _option(params: Mapping[str, Any], kind: str) -> str | None:

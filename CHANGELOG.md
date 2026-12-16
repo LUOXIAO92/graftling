@@ -49,6 +49,19 @@ The numbers in parentheses are the project's Task numbers.
   single non-sensitive diagnostic line on stderr (`PUBLIC_API.md` 1.8). Verified with
   unit and local-channel tests; `ask` and `force_ask` have not been observed in a real
   `agy` session yet.
+- `AntigravityExecution.own_mcp_tools()` and `mode: "auto"` local approval of the child's
+  own managed host MCP channel (`PUBLIC_API.md` 1.3, 1.9): `own_mcp_tools()` defaults to
+  `frozenset({'subagents', *self.extra_tools})` and may be overridden by subclasses that
+  replace `mcp_servers`. When no `review` is configured and `mode == 'auto'`,
+  `AntigravityExecution._permission` locally answers `session/request_permission` for
+  non-`BypassSandbox` calls targeting `self.mcp_server` and `self.own_mcp_tools()`
+  (`mcp_<server>_<tool>` or non-conflicting `call_mcp_tool` `rawInput`/`args`), selecting
+  `allow_always` when offered else `allow_once`, without holding the request in `pending`
+  or firing `parent_notice`. Requests with a configured `review`, `mode != 'auto'`,
+  another MCP server, an undeclared tool, conflicting/malformed `call_mcp_tool` payloads,
+  no offered allow option, or `BypassSandbox: true` keep the existing review/parent
+  approval path. Verified with unit and `tests/agy_acp_standin.py` tests; not yet
+  observed in a real `agy acp` session.
 
 ## 0.14.3 (compatible)
 

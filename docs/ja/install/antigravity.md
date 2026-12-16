@@ -155,7 +155,7 @@ Antigravity がサーバーの標準入力を閉じるか `SIGINT` / `SIGTERM` �
 
 **モデル。** `"runtime": "antigravity"` を指定した `models` は、新しい `agy acp` を立ち上げてこのログインで利用可能なモデル一覧を問い合わせます（プロンプトは送らないためクォータは消費されませんが、`agy` 側に空の Session が記録される場合があります）。`create` は指定された `model` を厳密に実行するか失敗し、省略時は `agy` の現在のモデル（`status` の `resolved_model` に表示）を使用します。`reasoning_effort` は `agy` の思考レベル（`low`、`medium`、`high`、`xhigh`）を設定します。
 
-**承認。** `agy` の権限リクエストは親の応答を待機します。`requests` が各リクエスト（メソッド `session/request_permission`、`agy` の選択肢をそのまま保持）を表示し、`reply` が `{"optionId": "allow"}`、`{"optionId": "deny"}`、または `{"outcome": "cancelled"}` で応答します。親は 1 回につき 1 件のリクエストを承認します（`allow_always` オプションは拒否されます）。`agy` は子自身の `subagents` 呼び出しを含むすべての MCP ツール呼び出しの前にも確認を求めます。接続にレビュアーが設定されている場合はまずレビュアーに問い合わせますが、レビュアーが承認できるのはその 1 件のリクエストのみであり、`agy` のサンドボックス外実行（`BypassSandbox`）は承認できず親に委ねられます。
+**承認。** `agy` の権限リクエストは親の応答を待機します。`requests` が各リクエスト（メソッド `session/request_permission`、`agy` の選択肢をそのまま保持）を表示し、`reply` が `{"optionId": "allow"}`、`{"optionId": "deny"}`、または `{"outcome": "cancelled"}` で応答します。親は 1 回につき 1 件のリクエストを承認します（`allow_always` オプションは拒否されます）。`agy` は子自身の `subagents` 呼び出しを含むすべての MCP ツール呼び出しの前にも確認を求めます。`mode` が `"auto"` でレビュアーが設定されていない場合、子自身の管理対象 MCP サーバーとその宣言済みツール（`subagents` および同サーバー上の追加ホストツール。直接ツール名 `mcp_<server>_<tool>` と `call_mcp_tool` の双方に対応）のみを対象とし、`agy` のサンドボックス外実行（`BypassSandbox`）ではなく、かつ `agy` が許可オプションを提示しているリクエストに限り、graftling が親へ通知せずローカルで直接許可を返します（`allow_always` を優先し、なければ `allow_once`）。この挙動は単体テストおよびスタブテストで確認済みであり、実機の `agy acp` セッションではまだ観測されていません。他の MCP サーバー、未宣言ツール、他のセッションモード、許可オプションがない場合、および `BypassSandbox` リクエストは従来どおり親の承認を待機します。接続にレビュアーが設定されている場合は（`"auto"` モードを含め）常にまずレビュアーに問い合わせますが、レビュアーが承認できるのはその 1 件のリクエストのみであり、`agy` のサンドボックス外実行（`BypassSandbox`）は承認できず親に委ねられます。
 
 **制限事項。**
 
