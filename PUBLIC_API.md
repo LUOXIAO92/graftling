@@ -1043,7 +1043,7 @@ verified native parent; `pi` may set any of these fields except
 | `sandbox_path` | the host's `PATH` (it must reach `srt` and `node`) |
 | `worktree_access` | `read`; `write` also resolves `git_common_directory` with Git unless given |
 | `read_paths`, `write_paths`, `deny_read`, `deny_write` | none (absolute path lists) |
-| `provider_domain` | the selected model's host from Pi's catalog in `agent_dir` (`graftling.pi.pi_destination`); refused with `ROLE_CONFIG_UNSUPPORTED` when Pi does not list the model (the message names `provider/model` and the host's Pi login or key variable) or without a plain http(s) destination |
+| `provider_domain` | the selected model's host from Pi's catalog in `agent_dir` (`graftling.pi.pi_destination`); refused with `ROLE_CONFIG_UNSUPPORTED` when Pi does not list the model or rejects `--provider` under `--no-extensions` (the message names `provider/model`, the host's Pi login or `api_key_env`, and `base_url` + `api` for an extension-provided provider) or without a plain http(s) destination |
 | `allowed_domains`, `base_url`, `provider_api`, `api_key_env`, `reasoning_effort`, `native_directory`, `allow_mach_lookup`, `allow_mach_register`, `allow_local_binding`, `allow_unix_sockets` | none |
 
 Besides these, the Pi owner always reads the worktree, its native Session
@@ -1055,10 +1055,13 @@ directory, the connection socket and (for `write`) the worktree and Git
 common directory; denies reading `agent_dir` and the agents data root, and
 writing `agent_dir`, the Python prefix, the packages, that Pi package and
 Node runtime and `<git_common_directory>/config` and `hooks`. Without
-`api_key_env` and `base_url`, each run writes the selected provider's stored
-entry of `agent_dir/auth.json`, and nothing else, to a new private `0600`
-`auth.json` in its native directory and removes it and Pi's lock when the
-run ends; a login Pi refreshes there is not written back. A `write` child also
+`api_key_env` (with or without `base_url`), each run writes the selected
+provider's stored entry of `agent_dir/auth.json`, and nothing else, to a new
+private `0600` `auth.json` in its native directory and removes it and Pi's lock
+when the run ends; a login Pi refreshes there is not written back. When
+`base_url` is set and a stored entry is projected, the generated `models.json`
+omits `apiKey` so Pi uses that login; without `api_key_env` or a stored entry,
+`models.json` keeps `'apiKey': 'local'`. A `write` child also
 reads the Git common directory, so it can commit in its worktree. That directory
 is shared: the child can read every branch's objects and refs, other worktrees'
 Git metadata under `<git_common_directory>/worktrees`, and the repository's
@@ -3001,6 +3004,14 @@ Consumers must ignore result fields and archive fields they do not know.
 
 Recorded classifications:
 
+- 0.14.4 is compatible (patch release): a Pi child with `base_url` and no `api_key_env`
+  now also projects the selected provider's stored entry from `agent_dir/auth.json` into
+  the per-run `0600` `auth.json` (removed when the run ends) and omits `apiKey` from the
+  generated `models.json`, while `api_key_env` still takes precedence and the absence of
+  both keeps `'apiKey': 'local'`; `pi_destination` distinguishes an unlisted or
+  extension-only provider rejected under `--no-extensions` from a broken listing and
+  points extension-provided providers at `base_url` and `api`. No interface changes; a
+  GraphTraj on 0.14.x keeps `graftling>=0.14.0,<0.15`.
 - 0.14.3 is compatible (patch release): a Pi child's stored login is a private `0600`
   file holding only the selected provider's entry, removed when each run ends, instead of
   a link into the native Home; a Pi package and Node runtime under the Home are readable

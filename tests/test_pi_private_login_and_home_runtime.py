@@ -51,14 +51,24 @@ def execution(tmp_path: Path, home: Path, **fields: object) -> PiExecution:
                        directory / 'trace.jsonl', None)
 
 
+def policy_document(turn: PiExecution) -> dict:
+    """Return the full sandbox policy document the launch wrote."""
+    return json.loads((turn.directory / 'pi-policy.json').read_text(encoding='utf-8'))
+
+
 def policy(turn: PiExecution) -> dict:
     """Return the filesystem rules of the sandbox policy the launch wrote."""
-    return json.loads((turn.directory / 'pi-policy.json').read_text(encoding='utf-8'))['filesystem']
+    return policy_document(turn)['filesystem']
 
 
 def private_login(turn: PiExecution) -> Path:
     """Return where this execution keeps its private ``auth.json``."""
     return turn.trace.with_suffix('.pi') / 'agent/auth.json'
+
+
+def custom_models(turn: PiExecution) -> dict:
+    """Return the generated ``models.json`` document for a routed launch."""
+    return json.loads((turn.trace.with_suffix('.pi') / 'agent/models.json').read_text(encoding='utf-8'))
 
 
 def covered(paths: list[str], target: Path) -> bool:
@@ -110,16 +120,74 @@ def test_no_login_file_without_a_stored_entry_for_the_provider(tmp_path: Path, h
     assert not os.path.lexists(private_login(turn))
 
 
-def test_a_named_key_or_a_route_never_copies_the_stored_login(tmp_path: Path, home: Path,
-                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_named_key_takes_precedence_over_stored_login_with_or_without_base_url(
+    tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv('P_TEST_VARIABLE', 'value')
     keyed = execution(tmp_path / 'keyed', home, api_key_env='P_TEST_VARIABLE')
     keyed.prepare_launch(None)
     assert json.loads(private_login(keyed).read_text(encoding='utf-8')) == {
         'p': {'type': 'api_key', 'key': '$P_TEST_VARIABLE'}}
-    routed = execution(tmp_path / 'routed', home, base_url='http://127.0.0.1:9/v1', provider_api='openai-completions')
+    routed = execution(tmp_path / 'routed', home, base_url='https://gateway.example/v1',
+                       provider_api='openai-completions', api_key_env='P_TEST_VARIABLE')
     routed.prepare_launch(None)
-    assert not os.path.lexists(private_login(routed))
+    login = private_login(routed)
+    mode = os.lstat(login).st_mode
+    assert stat.S_ISREG(mode) and not login.is_symlink() and stat.S_IMODE(mode) == 0o600
+    assert json.loads(login.read_text(encoding='utf-8')) == {
+        'p': {'type': 'api_key', 'key': '$P_TEST_VARIABLE'}}
+    assert custom_models(routed)['providers']['p']['apiKey'] == '$P_TEST_VARIABLE'
+
+
+@pytest.mark.parametrize('entry', [
+    {'type': 'api_key', 'key': 'stored-provider-key'},
+    {'type': 'oauth', 'access': 'access-p', 'refresh': 'refresh-p'},
+], ids=['api-key', 'oauth'])
+def test_a_routed_launch_without_api_key_env_projects_stored_login_and_omits_local_key(
+    tmp_path: Path, home: Path, entry: dict,
+) -> None:
+    (home / '.pi/agent/auth.json').write_text(json.dumps({'p': entry, 'other': LOGIN['other']}), encoding='utf-8')
+    log = tmp_path / 'seen.json'
+    fake_pi(tmp_path / 'fake-pi', log, 'stop')
+    turn = execution(tmp_path, home, base_url='https://gateway.example/v1',
+                     provider_api='openai-completions', sandbox_python=str(tmp_path / 'fake-pi'))
+    turn.prepare_launch(None)
+    login = private_login(turn)
+    mode = os.lstat(login).st_mode
+    assert stat.S_ISREG(mode) and not login.is_symlink() and stat.S_IMODE(mode) == 0o600
+    assert json.loads(login.read_text(encoding='utf-8')) == {'p': entry}
+    provider_config = custom_models(turn)['providers']['p']
+    assert provider_config['baseUrl'] == 'https://gateway.example/v1'
+    assert provider_config['api'] == 'openai-completions'
+    assert 'apiKey' not in provider_config
+    full_policy = policy_document(turn)
+    filesystem = full_policy['filesystem']
+    source = home / '.pi/agent'
+    assert not covered(filesystem['allowRead'], source / 'auth.json')
+    assert str(source) in filesystem['denyRead'] and str(source) in filesystem['denyWrite']
+    assert full_policy['network']['allowedDomains'] == ['gateway.example']
+    # Running the launch exposes the private 0600 login and removes it and its lock on exit.
+    assert turn.run()['outcome'] == 'completed'
+    assert json.loads(log.read_text()) == {'link': False, 'mode': 0o600, 'content': {'p': entry}}
+    agent = login.parent
+    assert not os.path.lexists(agent / 'auth.json') and not os.path.lexists(agent / 'auth.json.lock')
+    assert json.loads((source / 'auth.json').read_text(encoding='utf-8')) == {'p': entry, 'other': LOGIN['other']}
+
+
+@pytest.mark.parametrize('stored', [None, {'other': LOGIN['other']}, 'not json'],
+                         ids=['missing', 'other-provider', 'invalid-json'])
+def test_a_routed_launch_without_stored_login_keeps_local_placeholder_key(
+    tmp_path: Path, home: Path, stored: object,
+) -> None:
+    auth = home / '.pi/agent/auth.json'
+    if stored is None:
+        auth.unlink()
+    else:
+        auth.write_text(stored if isinstance(stored, str) else json.dumps(stored), encoding='utf-8')
+    turn = execution(tmp_path, home, base_url='http://127.0.0.1:9/v1', provider_api='openai-completions')
+    turn.prepare_launch(None)
+    assert not os.path.lexists(private_login(turn))
+    assert custom_models(turn)['providers']['p']['apiKey'] == 'local'
 
 
 def fake_pi(path: Path, log: Path, ending: str) -> None:
@@ -238,15 +306,22 @@ def test_listings_get_a_private_copy_of_the_login_beside_a_read_only_home(tmp_pa
     assert sorted(path.name for path in native.iterdir()) == ['auth.json']
 
 
+MISSING_MESSAGE = (
+    "Pi lists no available model '{provider}/{model}' in the host environment "
+    '(check stored Pi login or the api_key_env environment variable; if a Pi extension '
+    'provides this provider, it is not visible under --no-extensions, so declare base_url '
+    'and api on the connection, using stored Pi login or api_key_env).'
+)
+UNSUPPORTED_MESSAGE = 'Pi did not expose a supported native destination for the selected provider/model.'
+
+
 @pytest.mark.parametrize('models, message', [
     ([{'provider': 'other', 'id': 'm', 'baseUrl': 'https://api.other.example'}],
-     "Pi lists no available model 'p/m' in the host environment "
-     '(check stored Pi login or provider API key environment variable).'),
-    ([{'provider': 'p', 'id': 'm', 'baseUrl': 'file:///etc/passwd'}],
-     'Pi did not expose a supported native destination for the selected provider/model.'),
-    ([{'provider': 'p', 'id': 'm', 'baseUrl': 'https://user:pw@api.p.example'}],
-     'Pi did not expose a supported native destination for the selected provider/model.'),
-], ids=['not-listed', 'not-http', 'userinfo'])
+     MISSING_MESSAGE.format(provider='p', model='m')),
+    ([{'provider': 'p', 'id': 'm', 'baseUrl': 'file:///etc/passwd'}], UNSUPPORTED_MESSAGE),
+    ([{'provider': 'p', 'id': 'm', 'baseUrl': 'https://user:pw@api.p.example'}], UNSUPPORTED_MESSAGE),
+    ([{'provider': 'p', 'id': 'm', 'baseUrl': 'https:///v1'}], UNSUPPORTED_MESSAGE),
+], ids=['not-listed', 'not-http', 'userinfo', 'missing-host'])
 def test_pi_destination_tells_an_unlisted_model_from_an_unsupported_destination(
     tmp_path: Path, home: Path, models: list[dict], message: str,
 ) -> None:
@@ -257,10 +332,44 @@ def test_pi_destination_tells_an_unlisted_model_from_an_unsupported_destination(
     assert 'access-p' not in refused.value.message and 'secret' not in refused.value.message
 
 
-def test_a_failed_listing_keeps_the_unsupported_destination_message(tmp_path: Path, home: Path) -> None:
+def test_pi_destination_diagnoses_extension_provider_rejected_under_no_extensions(
+    tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    require_posix(SHEBANG)
+    monkeypatch.setenv('EXT_API_KEY', 'ext-top-secret-value')
+    binary = tmp_path / 'bin/pi'
+    binary.parent.mkdir(parents=True)
+    binary.write_text(f'''#!{sys.executable}
+import json, sys
+if '--provider' in sys.argv:
+    sys.stderr.write('Unknown provider ext-provider secret=ext-top-secret-value access-p\\n')
+    sys.exit(1)
+sys.stdin.readline()
+print(json.dumps({{'id': 'models', 'type': 'response', 'success': True,
+                   'data': {{'models': [{{'provider': 'other', 'id': 'm', 'baseUrl': 'https://api.other.example'}}]}}}}))
+''', encoding='utf-8')
+    binary.chmod(0o755)
     with pytest.raises(RuntimeAdapterError) as refused:
+        pi_destination(str(binary), str(home / '.pi/agent'), 'ext-provider', 'ext-model', 'EXT_API_KEY')
+    assert refused.value.code == 'ROLE_CONFIG_UNSUPPORTED'
+    assert refused.value.message == MISSING_MESSAGE.format(provider='ext-provider', model='ext-model')
+    for secret in ('access-p', 'refresh-p', 'other-provider-secret', 'ext-top-secret-value'):
+        assert secret not in refused.value.message
+
+
+def test_a_failed_listing_keeps_the_unsupported_destination_message(tmp_path: Path, home: Path) -> None:
+    require_posix(SHEBANG)
+    with pytest.raises(RuntimeAdapterError) as missing:
         pi_destination(str(tmp_path / 'missing-pi'), str(home / '.pi/agent'), 'p', 'm')
-    assert refused.value.message == 'Pi did not expose a supported native destination for the selected provider/model.'
+    assert (missing.value.code, missing.value.message) == ('ROLE_CONFIG_UNSUPPORTED', UNSUPPORTED_MESSAGE)
+    broken = tmp_path / 'broken-pi'
+    broken.write_text(f'#!{sys.executable}\nimport sys\nsys.stderr.write("crash access-p\\n")\nsys.exit(2)\n',
+                      encoding='utf-8')
+    broken.chmod(0o755)
+    with pytest.raises(RuntimeAdapterError) as crashed:
+        pi_destination(str(broken), str(home / '.pi/agent'), 'p', 'm')
+    assert (crashed.value.code, crashed.value.message) == ('ROLE_CONFIG_UNSUPPORTED', UNSUPPORTED_MESSAGE)
+    assert 'access-p' not in crashed.value.message
 
 
 # -- Pi and Node installed under the Home -------------------------------------------

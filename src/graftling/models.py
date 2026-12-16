@@ -419,10 +419,13 @@ def pi_destination(executable: str, home: str, provider: str, model: str, api_ke
     that only that key authenticates is listed; without one the native login
     decides. Extension-only or unavailable models, and destinations that are
     not plain http(s) hosts, are refused rather than launched under another
-    provider's network grants. A listing without the model names it and points
-    at the host's Pi login and key variable; a failed listing or a destination
-    that is not a plain http(s) host gets the unsupported-destination message.
-    No message carries a credential value.
+    provider's network grants. When Pi does not list the model, or exits
+    non-zero on ``--provider`` under ``--no-extensions`` while an unfiltered
+    listing succeeds, the error names ``provider/model``, points at the host's
+    Pi login and ``api_key_env``, and notes that an extension-provided provider
+    needs ``base_url`` and ``api``. A failed listing or a destination that is
+    not a plain http(s) host gets the unsupported-destination message. No
+    message carries a credential value.
     """
     from urllib.parse import urlsplit
     from graftling.runtime import RuntimeAdapterError, credential_environment
@@ -431,13 +434,23 @@ def pi_destination(executable: str, home: str, provider: str, model: str, api_ke
         'ROLE_CONFIG_UNSUPPORTED',
         'Pi did not expose a supported native destination for the selected provider/model.',
     )
+
+    def query(*selection: str) -> list[dict]:
+        """Run Pi's ``--no-extensions`` catalog query in a fresh private directory."""
+        with tempfile.TemporaryDirectory(prefix='graftling-pi-destination-') as directory:
+            return _pi_available_models(executable, Path(home), Path(directory), *selection,
+                                        provider=provider, api_key_env=api_key_env)
+
     try:
         if api_key_env:
             credential_environment(api_key_env)
-        with tempfile.TemporaryDirectory(prefix='graftling-pi-destination-') as directory:
-            models = _pi_available_models(executable, Path(home), Path(directory),
-                                          '--provider', provider, '--model', model,
-                                          provider=provider, api_key_env=api_key_env)
+        try:
+            models = query('--provider', provider, '--model', model)
+        except subprocess.CalledProcessError:
+            # Pi exits non-zero when --provider names an extension-only or unknown
+            # provider under --no-extensions; retry without --provider/--model to
+            # distinguish that from a broken Pi binary.
+            models = query()
         selected = next((item for item in models if isinstance(item, dict)
                          and (item.get('provider'), item.get('id')) == (provider, model)), None)
     except Exception:
@@ -446,7 +459,9 @@ def pi_destination(executable: str, home: str, provider: str, model: str, api_ke
         raise RuntimeAdapterError(
             'ROLE_CONFIG_UNSUPPORTED',
             f"Pi lists no available model '{provider}/{model}' in the host environment "
-            '(check stored Pi login or provider API key environment variable).',
+            '(check stored Pi login or the api_key_env environment variable; if a Pi extension '
+            'provides this provider, it is not visible under --no-extensions, so declare base_url '
+            'and api on the connection, using stored Pi login or api_key_env).',
         )
     try:
         destination = urlsplit(selected['baseUrl'])

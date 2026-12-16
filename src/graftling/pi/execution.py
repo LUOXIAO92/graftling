@@ -438,9 +438,10 @@ class PiExecution:
                     link.symlink_to(original)
                 read.append(str(original.resolve()))
         provider = request['provider']
+        login = None
         if request.get('api_key_env'):
             write_key_reference(agent, provider, request['api_key_env'])
-        elif not request.get('base_url'):
+        else:
             # Read outside the sandbox; the child gets only the selected provider's entry.
             login = stored_login(source / 'auth.json', provider)
             if login is not None:
@@ -451,9 +452,14 @@ class PiExecution:
             # Only an explicit route needs a model overlay. Key-only overrides
             # retain the native definitions; the private auth.json outranks their keys.
             custom = {'baseUrl': request['base_url'], 'api': request['provider_api'],
-                      'apiKey': '$' + request['api_key_env'] if request.get('api_key_env') else 'local',
                       'models': [{'id': request['model'],
                                   'reasoning': request.get('reasoning_effort') not in {None, 'off'}}]}
+            if request.get('api_key_env'):
+                custom['apiKey'] = '$' + request['api_key_env']
+            elif login is None:
+                # Omit apiKey when a stored login is projected so Pi uses it without
+                # injecting a placeholder API key onto OAuth-only extension providers.
+                custom['apiKey'] = 'local'
             (agent / 'models.json').write_text(json.dumps({'providers': {provider: custom}}), encoding='utf-8')
         git = request.get('git_common_directory')
         if request['worktree_access'] == 'write':

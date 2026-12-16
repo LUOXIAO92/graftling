@@ -13,6 +13,28 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## 0.14.4 (compatible)
+
+### Fixed
+
+- Pi child login with `base_url`: without `api_key_env`, a launch with `base_url` now also
+  projects only the selected provider's stored entry (`api_key` or `oauth`) from the
+  native Home's `auth.json` into a per-run `0600` `<native>/agent/auth.json` (removed
+  with `auth.json.lock` when the run ends) and omits `apiKey` from the generated
+  `models.json`, so Pi uses the projected login without injecting a placeholder API key
+  onto OAuth-only extension providers. An explicit `api_key_env` still takes precedence
+  (writing a `$VAR` key reference and `'apiKey': '$VAR'`); without `api_key_env` or a
+  stored login for the provider, no `auth.json` is written and `models.json` keeps
+  `'apiKey': 'local'`. The native Home stays in `denyRead` and `denyWrite`, and `srt`
+  network allowlisting for `base_url` stays restricted to `base_url`'s hostname and
+  explicit `allowed_domains`.
+- `pi_destination`: when a `--no-extensions` listing omits `provider/model` or exits
+  non-zero on an unrecognized `--provider` while an unfiltered `--no-extensions` listing
+  succeeds, `ROLE_CONFIG_UNSUPPORTED` names `provider/model`, points at the host's stored
+  Pi login or `api_key_env`, and states that a provider supplied by a Pi extension needs
+  `base_url` and `api` on the connection. A broken listing or a destination that is not a
+  credential-free http(s) host keeps the unsupported-destination message.
+
 ## 0.14.3 (compatible)
 
 ### Fixed
