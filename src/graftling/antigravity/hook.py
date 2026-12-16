@@ -5,10 +5,15 @@
 ``SessionStart``, ``PreInvocation``, ``PreToolUse``, ``PostToolUse`` or ``Stop``. Antigravity
 writes the event's JSON on stdin; this prints one JSON object on stdout and
 exits 0. Only a call of this plugin's own server's tools is associated
-(:func:`graftling.antigravity.tool_target`); ``PreToolUse`` answers ``allow``
-for it when the host accepted the association, which leaves the user's own
-approval rules in force, and ``deny`` with the reason otherwise. Every other
-tool call gets ``allow`` (``{}`` after it), unchanged.
+(:func:`graftling.antigravity.tool_target`). When the authenticated host
+accepts a ``PreToolUse`` ``prepare`` call, the hook answers
+``{"decision": "allow"}`` if the reply omits ``decision``, or forwards a
+controlled ``decision`` in ``("allow", "deny", "ask", "force_ask")`` (never
+``"auto_approve"``) together with a non-empty string ``reason`` when present.
+Any non-object reply, unsupported ``decision``, invalid ``reason`` type, or
+host error fails closed with ``{"decision": "deny", "reason": ...}`` and a
+diagnostic line on stderr. ``allow`` leaves the user's own approval rules in
+force. Every other tool call gets ``allow`` (``{}`` after it), unchanged.
 
 ``SessionStart`` and ``PreInvocation`` ask the host whether to guide the
 conversation to register ``agentapi`` (operation ``guide``); when it answers
@@ -34,6 +39,10 @@ from graftling.claude.host import REFUSAL_FILE, live_channel
 from graftling.connection import connection_operation
 from graftling.stdio import use_utf8_stdio
 from graftling.tool import TOOL_NAME, AgentsError
+
+# Documented PreToolUse decisions the hook may forward from an authenticated host.
+# Never include 'auto_approve'.
+PRE_TOOL_DECISIONS = ('allow', 'deny', 'ask', 'force_ask')
 
 
 def subagent_of(event: dict) -> str | None:
@@ -129,11 +138,30 @@ def handle(event_name: str, event: object, config: dict, plugin: str, server: st
     try:
         if endpoint is None:
             raise AgentsError('host-unavailable', missing_host(channel_file))
-        connection_operation(endpoint['address'], document, authenticate=True)
+        reply = connection_operation(endpoint['address'], document, authenticate=True)
     except AgentsError as error:
         print(f'{error.code}: {error.message}', file=sys.stderr)
         return {'decision': 'deny', 'reason': error.message} if pre else {}
-    return quiet
+    if not pre:
+        return quiet
+    if not isinstance(reply, dict):
+        message = f'The subagents host returned an invalid prepare reply ({type(reply).__name__}).'
+        print(message, file=sys.stderr)
+        return {'decision': 'deny', 'reason': message}
+    reason = reply.get('reason')
+    if reason is not None and not isinstance(reason, str):
+        message = f'The subagents host returned an invalid prepare reason ({type(reason).__name__}).'
+        print(message, file=sys.stderr)
+        return {'decision': 'deny', 'reason': message}
+    if 'decision' not in reply:
+        return quiet
+    decision = reply['decision']
+    if not isinstance(decision, str) or decision not in PRE_TOOL_DECISIONS:
+        message = (f'The subagents host returned an unsupported prepare decision ({type(decision).__name__}); '
+                   f'expected one of: {", ".join(PRE_TOOL_DECISIONS)}.')
+        print(message, file=sys.stderr)
+        return {'decision': 'deny', 'reason': message}
+    return {'decision': decision, 'reason': reason} if reason else {'decision': decision}
 
 
 def main() -> None:

@@ -1286,10 +1286,18 @@ handshake beside `channel_file` (below) and removes it when it stops.
 configuration> [--plugin <name>] [--server <key>] [--tool <name>]... <event>`
 (defaults `graftling`, `graftling`, and only `subagents`) reads one Antigravity hook
 event on stdin and always exits 0 with one JSON object on stdout: for `PreToolUse` of
-an associated tool, `{"decision": "allow"}` when the host accepted the association,
-otherwise `{"decision": "deny", "reason": ...}`; for any other tool
-`{"decision": "allow"}`; for `PostToolUse` and `Stop` `{}`. For `SessionStart` (after
-its `start`) and `PreInvocation` it sends `guide` (0.13.0, 674) and prints
+an associated tool, when the authenticated host accepts `prepare` with a JSON object
+omitting `decision` (the default `{"prepared": true}` from `AntigravityCalls`), it
+prints `{"decision": "allow"}`; since 0.14.4, when the reply includes `decision` in
+the controlled set `("allow", "deny", "ask", "force_ask")` (never `"auto_approve"`), it
+forwards `{"decision": <decision>}` and adds `"reason": <reason>` when `reason` is a
+non-empty string (`null` or `""` omits `reason`); any non-object reply, unsupported
+`decision` (including `"auto_approve"`, `null`, `""`, or non-strings), invalid `reason`
+type (neither `null` nor a string), or host error fails closed with
+`{"decision": "deny", "reason": ...}` and one diagnostic line without raw values on
+stderr. For any other tool it prints `{"decision": "allow"}`; for `PostToolUse` and
+`Stop` `{}`. For `SessionStart` (after its `start`) and `PreInvocation` it sends
+`guide` (0.13.0, 674) and prints
 `{"injectSteps": [{"systemMessage": {"systemMessage": <text>}}]}` when the host answers a
 text, else `{}` (also when no host answers): the outer `systemMessage` is an object, as
 Antigravity's `hooks.md` contract (protojson) requires; a plain string is rejected.
@@ -3010,8 +3018,15 @@ Recorded classifications:
   generated `models.json`, while `api_key_env` still takes precedence and the absence of
   both keeps `'apiKey': 'local'`; `pi_destination` distinguishes an unlisted or
   extension-only provider rejected under `--no-extensions` from a broken listing and
-  points extension-provided providers at `base_url` and `api`. No interface changes; a
-  GraphTraj on 0.14.x keeps `graftling>=0.14.0,<0.15`.
+  points extension-provided providers at `base_url` and `api`; and the Antigravity
+  `PreToolUse` hook (`graftling.antigravity.hook`, 1.8) forwards a controlled `decision`
+  in `("allow", "deny", "ask", "force_ask")` (never `"auto_approve"`) and optional
+  non-empty string `reason` returned by an authenticated host's `prepare` reply while
+  keeping an omitted `decision` (such as `{"prepared": true}`) answering
+  `{"decision": "allow"}` and failing closed with `deny` on non-object replies,
+  unsupported decisions, or invalid `reason` types. Existing hosts and callers keep
+  unchanged behaviour; a GraphTraj on 0.14.x keeps `graftling>=0.14.0,<0.15` (and raises
+  its lower bound to `0.14.4` when relying on 0.14.4 behaviour).
 - 0.14.3 is compatible (patch release): a Pi child's stored login is a private `0600`
   file holding only the selected provider's entry, removed when each run ends, instead of
   a link into the native Home; a Pi package and Node runtime under the Home are readable

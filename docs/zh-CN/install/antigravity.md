@@ -76,7 +76,7 @@ Sidecar ID 由项目绝对路径派生，因此每个项目各有一份独立配
 - 宿主仅服务于单一对话：即首个携带用户提示词（非空 `lastUserInput`）到达 `SessionStart` 或 `PreToolUse` 的对话。由于 `agy` 可能在仍在拉起服务器、宿主尚未开始监听时就运行初始 `SessionStart`，该次钩子可能找不到存活通道；此时会由首个带用户提示词的 `PreToolUse` 完成对话绑定。所有其他对话的调用，以及尚未绑定任何对话时的无提示词调用，均会在 `PreToolUse` 阶段被直接拒绝（返回 `decision: "deny"` 及原因）。
 - 这一机制会自动拦截 Antigravity 原生子 Agent（`invoke_subagent`、`/swarm`）。在真实 `agy` 会话观测中，原生子 Agent 在同一 `agy` 进程内作为独立对话运行，钩子输入键完全相同，但每次钩子的 `lastUserInput` 均为空且不带父会话标记。任何钩子输入中 `rootConversationId` 与自身 `conversationId` 不同、或带有 `parentConversationId` 的子 Agent 同样会被拒绝。
 - **限制**：你在同一个 `agy` 进程内新建的第二个自有对话同样会被拒绝。请退出 `agy` 后在项目目录下重新启动；对话绑定周期与宿主（即该 `agy` 进程）同寿命。
-- 校验通过后，`PreToolUse` 返回 `allow`，完整保留你自己的工具审批规则，绝不会返回 `auto_approve` 越权放行。
+- 校验通过后，若宿主未提供 `decision`，`PreToolUse` 返回 `allow`（完整保留你自己的工具审批规则）；若受认证宿主在 `prepare` 应答中提供了受控集合 `allow`、`deny`、`ask`、`force_ask` 内的 `decision`，则原样转发该决策并在 `reason` 为非空字符串时一并返回。钩子绝不返回 `auto_approve`：任何不在受控集合内的 `decision`、非对象应答或非字符串类型的 `reason` 均按 fail-closed 返回 `deny`，并在 `stderr` 输出一行无敏感值的诊断信息。
 
 <a id="notices"></a>
 ## 通知机制
@@ -174,7 +174,7 @@ graftling 遵循 Antigravity 官方文档（Plugins、Build plugins、Customizat
 - 插件服务器被命名为 `<plugin>_<server>`：eager 工具名为 `mcp_<server name>_<tool>`，lazy 工具则通过 `call_mcp_tool`（传入 `ServerName`、`ToolName`、`Arguments`）调用。
 - `hooks.json` 将组名映射到各生命周期事件，单个文件内可并存多个钩子组。`PreToolUse` 与 `PostToolUse` 接受带工具名正则匹配器的 `{matcher, hooks}`；`SessionStart` 与 `Stop` 接受扁平处理器列表。每个处理器形如 `{type: "command", command, timeout}`，以插件根目录为工作目录通过 shell 执行。
 - 钩子输入通过 `stdin` 传入：所有事件均提供 `artifactDirectoryPath`、`conversationId`、`cwd`、`hookEventName`、`lastUserInput`、`modelName`、`transcriptPath` 与 `workspacePaths`。工具事件额外附带 `stepIdx` 与 `toolCall`（`{args, id, name}`，其中 `agy` 会向 `args` 注入 `toolSummary`）；`PostToolUse` 额外附带 `error`（工具报错文本，成功时为空字符串）；`Stop` 额外附带 `continuationActive`、`error`、`executionNum`、`fullyIdle` 与 `terminationReason`——它在每一轮对话结束时都会运行（`terminationReason` 为 `NO_TOOL_CALL`），而非仅在会话退出时运行，且当原生子 Agent 仍在后台运行时，父对话的 `Stop` 会报告 `fullyIdle: false`。
-- 钩子输出写往 `stdout`：`PreToolUse` 返回 `{decision, reason}`（文档规定 `allow` 交回用户策略裁定、`deny` 直接拦截）；`{}` 用于确认 `PostToolUse` 并放行 `Stop`；文档还规定非零退出码按默认放行（fail-open）处理。最后两项文档所述行为尚未专门构造触发观测。
+- 钩子输出写往 `stdout`：`PreToolUse` 返回 `{decision, reason}`（文档规定 `allow` 交回用户策略裁定、`deny` 直接拦截、`ask` 弹窗询问用户、`force_ask` 强制弹窗且忽略既有放行缓存；钩子仅从受认证宿主转发这四个受控值，绝不转发 `auto_approve`）；`{}` 用于确认 `PostToolUse` 并放行 `Stop`；文档还规定非零退出码按默认放行（fail-open）处理。真实 `agy` CLI 会话中目前仅观测过 `allow` 与 `deny`；`ask` 与 `force_ask` 的透传当前由替身测试与单元测试验证，它们以及最后两项文档所述行为尚未在真实会话中观测。
 - 在钩子环境中，唯一观测到的 `ANTIGRAVITY_*` 变量是 `ANTIGRAVITY_CONVERSATION_ID`；`ANTIGRAVITY_LS_ADDRESS`、`ANTIGRAVITY_CSRF_TOKEN`、`ANTIGRAVITY_AGENTAPI_EXE` 与 `ANTIGRAVITY_SOURCE_METADATA` 并未出现在那里。MCP 服务器自身的环境（宿主从中提取 `agentapi` 及相关变量用于[通知推送](#notices)）尚未被观测到；模型工具调用的环境（graftling 预期其中包含带 `tool` 字段的 `ANTIGRAVITY_SOURCE_METADATA`）也尚未被观测到。无论如何，子 Agent 都绝不会收到任何 `ANTIGRAVITY_*` 变量（[显式拒绝规则](#refusals)）。
 - 根据 Antigravity 文档：Sidecar 在 `~/.gemini/config/sidecars/<id>/sidecar.json` 中声明 `command`、`args`、`restart_policy` 及可选的 `description`，在该文件夹下运行，并通过 `~/.gemini/config/config.json` 中的 `sidecars.<id>.enabled` 启用；钩子的 `injectSteps` 条目结构为 `{"systemMessage": {"systemMessage": <text>}}`。
 - 在 macOS 标准沙盒内的真实 `agy` 会话中已实测确认：对话内 `run_command` 拉起的 shell 确系启动 MCP 服务器的同一主进程的后代；对工作区或 `/tmp` 内文件超过 `2^32` 字节偏移处加记录锁工作正常；真实的 `ANTIGRAVITY_AGENTAPI_EXE`（权限 `0755`，归当前用户所有，位于 Antigravity 应用数据目录下）可通过宿主的可执行文件安全校验；标准沙盒会拒绝运行符号链接指向工作区与系统目录之外的虚拟环境 `bin/python`，但允许 `/usr/bin/python3` 运行工作区内的纯标准库脚本；更早的检查也已确认标准沙盒禁止套接字但允许工作区或 `/tmp` 下的 `0600` FIFO。

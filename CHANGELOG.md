@@ -35,6 +35,21 @@ The numbers in parentheses are the project's Task numbers.
   `base_url` and `api` on the connection. A broken listing or a destination that is not a
   credential-free http(s) host keeps the unsupported-destination message.
 
+### Added
+
+- Antigravity `PreToolUse` hook (`python -m graftling.antigravity.hook`): when an
+  authenticated host's `prepare` reply includes a controlled `decision` in
+  `("allow", "deny", "ask", "force_ask")` (never `"auto_approve"`), the hook forwards
+  `{"decision": <decision>}` and includes `"reason": <reason>` when `reason` is a
+  non-empty string (`null` or `""` omits `reason`). A reply omitting `decision` (such as
+  `AntigravityCalls`'s default `{"prepared": true}`) keeps returning
+  `{"decision": "allow"}`. Non-object replies, unsupported `decision` values (including
+  `"auto_approve"`, `null`, `""`, or non-strings), and `reason` values that are neither
+  `null` nor a string fail closed with `{"decision": "deny", "reason": ...}` and a
+  single non-sensitive diagnostic line on stderr (`PUBLIC_API.md` 1.8). Verified with
+  unit and local-channel tests; `ask` and `force_ask` have not been observed in a real
+  `agy` session yet.
+
 ## 0.14.3 (compatible)
 
 ### Fixed

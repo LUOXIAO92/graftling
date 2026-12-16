@@ -143,8 +143,11 @@ on another server untouched. Only the eager form has been seen in a real session
 - **Limit.** A second conversation of your own in the same `agy` process is also denied.
   Exit `agy` and start it again in the project folder; the binding lasts as long as the
   host (`agy` process).
-- On success, `PreToolUse` answers `allow`, keeping your own approval rules intact; it
-  never answers `auto_approve`.
+- On success, `PreToolUse` answers `allow` when the host omits `decision` (keeping your
+  own approval rules intact), or forwards a host-supplied `decision` in `allow`, `deny`,
+  `ask`, or `force_ask` together with a non-empty string `reason`. It never answers
+  `auto_approve`: any unsupported `decision`, non-object reply, or non-string `reason`
+  fails closed with `deny` and a single diagnostic line on stderr.
 
 ## Notices
 
@@ -375,9 +378,13 @@ CLI on macOS behaved as described below; the 2.0 app and the IDE have not been t
   (`terminationReason` `NO_TOOL_CALL`) rather than only at session end, and while a
   subagent runs, the parent's `Stop` reports `fullyIdle: false`.
 - Hook output goes to stdout: `PreToolUse` returns `{decision, reason}`, where the docs
-  state `allow` defers to user policy and `deny` blocks; `{}` acknowledges `PostToolUse`
-  and allows `Stop`; and the docs state that a non-zero exit fails open. Neither of the
-  last two documented behaviors has been observed.
+  state `allow` defers to user policy, `deny` blocks, `ask` prompts for confirmation, and
+  `force_ask` prompts regardless of cached approvals (the hook forwards only these four
+  values from an authenticated host and never `auto_approve`); `{}` acknowledges
+  `PostToolUse` and allows `Stop`; and the docs state that a non-zero exit fails open.
+  Only `allow` and `deny` have been observed in real `agy` CLI sessions; forwarding of
+  `ask` and `force_ask` is verified by stand-in and unit tests, and neither `ask` /
+  `force_ask` nor the last two documented behaviors has been observed in a real session.
 - In the hook environment, the only `ANTIGRAVITY_*` variable seen was
   `ANTIGRAVITY_CONVERSATION_ID`; `ANTIGRAVITY_LS_ADDRESS`, `ANTIGRAVITY_CSRF_TOKEN`,
   `ANTIGRAVITY_AGENTAPI_EXE`, and `ANTIGRAVITY_SOURCE_METADATA` did not appear there. The
