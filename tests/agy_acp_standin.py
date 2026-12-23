@@ -111,6 +111,8 @@ def _flag(argv: list[str], names: tuple[str, ...]) -> str | None:
 
 app_data_dir = _flag(args, ('--app-data-dir', '--app_data_dir'))
 gemini_dir = _flag(args, ('--gemini-dir', '--gemini_dir')) or '.gemini'
+if os.environ.get('AGY_STANDIN_DEFAULT_STORE_AUTH_ONLY') == '1' and app_data_dir not in (None, 'antigravity-cli'):
+    logged_in = False
 brain_root = state / app_data_dir if (app_data_dir and not Path(app_data_dir).is_absolute()) else state
 
 out_lock = threading.Lock()
@@ -372,6 +374,9 @@ def handle(message: dict) -> None:
         reply(described(session))
         after_new(session)
     elif method == 'session/load':
+        if not logged_in:
+            reply(error={'code': -32000, 'message': 'Authentication required'})
+            return
         path = brain_root / 'brain' / str(params.get('sessionId')) / 'session.json'
         if not path.exists():
             reply(error={'code': -32002, 'message': f'Session not found: {params.get("sessionId")}'})

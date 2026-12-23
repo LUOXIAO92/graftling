@@ -38,8 +38,8 @@ PROTOCOL_VERSION = 1
 PERMISSION_METHOD = 'session/request_permission'
 DEFAULT_APP_DATA_DIR = 'antigravity-cli'
 DEFAULT_GEMINI_DIR = '.gemini'
-# Isolated relative --app-data-dir under ~/.gemini for managed child sessions:
-# keeps agy's login intact without touching credentials while hiding children from App Inbox.
+# Legacy isolated relative --app-data-dir under ~/.gemini used by 0.14.5/0.14.6 child sessions,
+# kept for standby session/load compatibility and retirement cleanup.
 CHILD_APP_DATA_DIR = 'graftling-children'
 # How long one control request (initialize, session/new, a model switch) may take.
 RPC_SECONDS = 120.0
@@ -93,10 +93,13 @@ def _launch_app_data(
     """Return ``(launch_arguments, effective_app_data_dir)`` for a child execution.
 
     Preserves any explicit caller ``--app-data-dir`` / ``--app_data_dir``.
-    Otherwise new sessions run in :data:`CHILD_APP_DATA_DIR`, and resumed
-    sessions fall back to :data:`DEFAULT_APP_DATA_DIR` when ``expected_session``
-    is absent from :data:`CHILD_APP_DATA_DIR` and present in
-    :data:`DEFAULT_APP_DATA_DIR` (pre-0.14.5 standby child sessions).
+    Otherwise new child sessions and resumed sessions present in
+    :data:`DEFAULT_APP_DATA_DIR` (or absent from both stores) run against
+    :data:`DEFAULT_APP_DATA_DIR` without injecting ``--app-data-dir``, so
+    file-backed native logins on Linux/WSL2 work alongside macOS Keychain
+    logins. Injects ``--app-data-dir graftling-children`` only when resuming an
+    existing session absent from :data:`DEFAULT_APP_DATA_DIR` and present in
+    :data:`CHILD_APP_DATA_DIR` (0.14.5/0.14.6 standby child sessions).
     """
     launch_args = list(arguments)
     explicit_dir = _flag_value(launch_args, ('--app-data-dir', '--app_data_dir'))
@@ -104,10 +107,10 @@ def _launch_app_data(
         return launch_args, explicit_dir
     if expected_session:
         gemini_dir = _flag_value(launch_args, ('--gemini-dir', '--gemini_dir'))
-        if (not _has_native_session(app_data_path(CHILD_APP_DATA_DIR, gemini_dir), expected_session)
-                and _has_native_session(app_data_path(DEFAULT_APP_DATA_DIR, gemini_dir), expected_session)):
-            return launch_args, DEFAULT_APP_DATA_DIR
-    return ['--app-data-dir', CHILD_APP_DATA_DIR, *launch_args], CHILD_APP_DATA_DIR
+        if (not _has_native_session(app_data_path(DEFAULT_APP_DATA_DIR, gemini_dir), expected_session)
+                and _has_native_session(app_data_path(CHILD_APP_DATA_DIR, gemini_dir), expected_session)):
+            return ['--app-data-dir', CHILD_APP_DATA_DIR, *launch_args], CHILD_APP_DATA_DIR
+    return launch_args, DEFAULT_APP_DATA_DIR
 
 
 def _conversation_endpoint(
@@ -423,10 +426,11 @@ def list_models(executable: str, *, arguments: tuple[str, ...] = (), timeout: fl
     """Ask a fresh ``agy acp`` for this login's models: ``initialize`` and ``session/new`` only.
 
     No prompt is sent, so no model quota is used. The query runs in an empty
-    temporary directory with no MCP server and an isolated per-call relative
-    ``--app-data-dir`` (unless ``arguments`` already specifies one), removing
-    that temporary app-data directory in ``finally:`` before returning so model
-    discovery never touches ``antigravity-cli`` and leaves zero residue. Returns
+    temporary directory with no MCP server and without injecting a custom
+    ``--app-data-dir`` (so native file-backed logins in ``antigravity-cli`` work
+    on Linux/WSL2 as well as macOS/Windows), then closes ``agy acp`` and removes
+    the empty probe session best-effort in ``finally:`` via
+    :func:`graftling.cleanup_native_session`. Returns
     ``{"models": [{"id", "name"}], "current": id}``; raises
     :class:`RuntimeAdapterError` when agy cannot answer (for example when it is
     not logged in).
@@ -435,13 +439,8 @@ def list_models(executable: str, *, arguments: tuple[str, ...] = (), timeout: fl
 
     explicit_dir = _flag_value(arguments, ('--app-data-dir', '--app_data_dir'))
     gemini_dir = _flag_value(arguments, ('--gemini-dir', '--gemini_dir'))
-    temp_path: Path | None = None
-    if explicit_dir is None:
-        temp_dir = f'graftling-models-{uuid.uuid4().hex[:12]}'
-        launch_args: tuple[str, ...] = ('--app-data-dir', temp_dir, *arguments)
-        temp_path = app_data_path(temp_dir, gemini_dir)
-    else:
-        launch_args = tuple(arguments)
+    effective_dir = explicit_dir or DEFAULT_APP_DATA_DIR
+    launch_args = tuple(arguments)
 
     session_id: str | None = None
     with tempfile.TemporaryDirectory(prefix='graftling-agy-models-') as folder, ExitStack() as resources:
@@ -458,11 +457,9 @@ def list_models(executable: str, *, arguments: tuple[str, ...] = (), timeout: fl
             return {'models': models, 'current': current}
         finally:
             process.close()
-            if temp_path is not None:
-                shutil.rmtree(temp_path, ignore_errors=True)
-            elif session_id is not None:
-                runtime_home = (None if explicit_dir == DEFAULT_APP_DATA_DIR and gemini_dir is None
-                                else app_data_path(explicit_dir, gemini_dir))
+            if session_id is not None:
+                runtime_home = (None if effective_dir == DEFAULT_APP_DATA_DIR and gemini_dir is None
+                                else app_data_path(effective_dir, gemini_dir))
                 try:
                     cleanup_native_session(RUNTIME, session_id, executable=executable,
                                            runtime_home=runtime_home,
@@ -525,7 +522,7 @@ class AntigravityExecution:
         self.parent_notice: Callable[[dict], None] | None = None
         self.review_record: Callable[[str, str | None, dict], None] | None = None
         self.conversation_service: Callable[[], tuple[str, str] | None] | None = None
-        self._app_data_dir: str = CHILD_APP_DATA_DIR
+        self._app_data_dir: str = DEFAULT_APP_DATA_DIR
         # The host's own tools served beside subagents on this member's channel, by
         # name (graftling.extra_tools.extra_tool_table); none by default.
         self.extra_tools: dict = {}
@@ -873,6 +870,7 @@ class AntigravityExecution:
                 for details in pending:
                     self._answer(details['request_id'], {'outcome': {'outcome': 'cancelled'}})
                 exited = self.process.close()
+                self._hide_child_session()
                 if self.collector is not None:
                     self.collector.close()
                 self.record_process(pid, {'terminal_confirmed': exited, 'wrapper_exited': exited,
@@ -889,17 +887,19 @@ class AntigravityExecution:
     def _hide_child_session(self) -> None:
         """Best-effort archive of a child conversation when running in default ``antigravity-cli``.
 
-        Managed children normally run in isolated ``--app-data-dir graftling-children``
-        and are already absent from default ``ListConversations`` / App Inbox views;
-        when an explicit caller override or pre-0.14.5 standby resume runs in
-        ``antigravity-cli``, archive it while ``session/load`` continues working
-        across turns.
+        Called both immediately after ``session/new`` / ``session/load`` binding
+        and again in ``finally:`` after closing the execution so finishing a
+        ``session/prompt`` turn never leaves a child conversation unarchived in
+        App Inbox, while ``session/load`` continues working across turns.
         """
         if not self.session or self._app_data_dir != DEFAULT_APP_DATA_DIR:
             return
-        endpoint = _conversation_endpoint(self.conversation_service)
-        if endpoint is not None:
-            archive_conversation(self.session, address=endpoint[0], csrf_token=endpoint[1])
+        try:
+            endpoint = _conversation_endpoint(self.conversation_service)
+            if endpoint is not None:
+                archive_conversation(self.session, address=endpoint[0], csrf_token=endpoint[1])
+        except Exception:  # noqa: BLE001 - best-effort archiving never breaks execution cleanup
+            pass
 
     def archive_collector(self):
         """The Session v5 collector for this execution, or ``None`` without an archive."""

@@ -29,6 +29,8 @@ __getattr__ = _lazy_names({
     'AntigravityDriver': ('graftling.antigravity.driver', 'AntigravityDriver'),
     'AntigravityExecution': ('graftling.antigravity.acp', 'AntigravityExecution'),
     'antigravity_child_driver': ('graftling.antigravity.driver', 'antigravity_child_driver'),
+    'archive_conversation': ('graftling.antigravity.acp', 'archive_conversation'),
+    'delete_conversation': ('graftling.antigravity.acp', 'delete_conversation'),
 })
 
 __all__ = ['AntigravityCalls', 'verify_hook_caller', 'antigravity_plugin', 'tool_target', 'AgentapiEnvironment',
@@ -36,4 +38,4 @@ __all__ = ['AntigravityCalls', 'verify_hook_caller', 'antigravity_plugin', 'tool
            'sidecar_material', 'remove_sidecar', 'default_gemini_config_dir', 'lock_byte', 'executable_problem',
            'temporary_directories', 'registration_command', 'registration_interpreter', 'registration_script',
            'remove_registration_script', 'AntigravityDriver', 'AntigravityExecution',
-           'antigravity_child_driver']
+           'antigravity_child_driver', 'archive_conversation', 'delete_conversation']

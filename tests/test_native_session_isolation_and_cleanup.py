@@ -14,7 +14,9 @@ import urllib.request
 import pytest
 
 import graftling
+import graftling.antigravity
 from graftling import AgentControl, Caller, bind, cleanup_native_session, discover_models
+from graftling.antigravity import archive_conversation, delete_conversation
 from graftling.antigravity.acp import (
     CHILD_APP_DATA_DIR, DEFAULT_APP_DATA_DIR, _launch_app_data, list_models,
 )
@@ -104,12 +106,19 @@ def _capture_conversation_service(monkeypatch: pytest.MonkeyPatch) -> Iterator[l
     yield calls
 
 
-def test_public_api_exports_cleanup_and_version_0_14_6() -> None:
-    """cleanup_native_session is exported, listed in PUBLIC_API.md 1.3, and manifests match 0.14.6."""
-    assert graftling.__version__ == '0.14.6'
+def test_public_api_exports_cleanup_conversation_helpers_and_version_0_14_7() -> None:
+    """Public cleanup & ConversationService helpers are exported, listed in PUBLIC_API.md 1.3, and manifests match 0.14.7."""
+    assert graftling.__version__ == '0.14.7'
     assert 'cleanup_native_session' in graftling.__all__
     assert callable(graftling.cleanup_native_session)
     assert '`cleanup_native_session(' in CONTRACT
+    assert 'conversation_endpoint=None' in CONTRACT
+
+    row = next(line for line in CONTRACT.splitlines() if line.startswith('| `graftling.antigravity` |'))
+    for name, fn in (('archive_conversation', archive_conversation), ('delete_conversation', delete_conversation)):
+        assert name in graftling.antigravity.__all__
+        assert getattr(graftling.antigravity, name) is fn
+        assert f'`{name}`' in row
 
     root = Path(graftling.__file__).parent
     for manifest in (
@@ -118,6 +127,50 @@ def test_public_api_exports_cleanup_and_version_0_14_6() -> None:
         root / 'claude-plugin' / '.claude-plugin' / 'plugin.json',
     ):
         assert json.loads(manifest.read_text(encoding='utf-8'))['version'] == graftling.__version__
+
+
+def test_public_conversation_helpers_and_cleanup_endpoint_alias(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Public archive/delete helpers and cleanup_native_session conversation_endpoint / alias work cleanly."""
+    fake_home = tmp_path / 'home'
+    monkeypatch.setenv('HOME', str(fake_home))
+
+    with _capture_conversation_service(monkeypatch) as http_calls:
+        assert archive_conversation('conv-pub', address='127.0.0.1:41001', csrf_token='tok-a') is True
+        assert delete_conversation('conv-pub', address='127.0.0.1:41001', csrf_token='tok-a') is True
+        assert http_calls[0]['url'] == 'http://127.0.0.1:41001/product.v1.ConversationService/UpdateConversation'
+        assert http_calls[0]['body'] == {'conversationId': 'conv-pub', 'annotations': {'archived': True}}
+        assert http_calls[0]['token'] == 'tok-a'
+        assert http_calls[1]['url'] == 'http://127.0.0.1:41001/product.v1.ConversationService/DeleteConversation'
+        assert http_calls[1]['body'] == {'conversationId': 'conv-pub'}
+
+        http_calls.clear()
+        # Public conversation_endpoint takes precedence over backward-compatible _conversation_endpoint alias.
+        res_public = cleanup_native_session(
+            'antigravity',
+            'conv-ep-1',
+            conversation_endpoint=('127.0.0.1:41002', 'tok-public'),
+            _conversation_endpoint=('127.0.0.1:41003', 'tok-legacy'),
+        )
+        assert res_public['status'] == 'cleaned'
+        assert [(c['url'], c['token'], c['body']) for c in http_calls] == [
+            ('http://127.0.0.1:41002/product.v1.ConversationService/DeleteConversation',
+             'tok-public', {'conversationId': 'conv-ep-1'}),
+        ]
+
+        http_calls.clear()
+        # Backward-compatible _conversation_endpoint alias continues to work when conversation_endpoint is omitted.
+        res_alias = cleanup_native_session(
+            'antigravity',
+            'conv-ep-2',
+            _conversation_endpoint=('127.0.0.1:41003', 'tok-legacy'),
+        )
+        assert res_alias['status'] == 'cleaned'
+        assert [(c['url'], c['token'], c['body']) for c in http_calls] == [
+            ('http://127.0.0.1:41003/product.v1.ConversationService/DeleteConversation',
+             'tok-legacy', {'conversationId': 'conv-ep-2'}),
+        ]
 
 
 @pytest.mark.parametrize('runtime, session_id', [
@@ -141,100 +194,142 @@ def test_cleanup_never_deletes_session_v5_archive(tmp_path: Path) -> None:
     assert archive.is_file()
 
 
-def test_antigravity_list_models_uses_isolated_temp_dir_and_cleans_in_finally(
+def test_antigravity_list_models_uses_default_store_and_cleans_in_finally(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """list_models authenticates against default antigravity-cli on Linux/WSL2 and cleans up the probe session."""
     fake_home = tmp_path / 'home'
     fake_home.mkdir()
     monkeypatch.setenv('HOME', str(fake_home))
     monkeypatch.setenv('AGY_STANDIN_MIRROR_HOME', '1')
+    monkeypatch.setenv('AGY_STANDIN_DEFAULT_STORE_AUTH_ONLY', '1')
     state = tmp_path / 'agy-state'
     launcher = install_agy(tmp_path / 'bin', state)
-
-    found = list_models(str(launcher))
-    assert found['models']
-    [created] = requests_of(state, 'session/new')
-    assert created is not None
-    calls = [json.loads(line)['argv'] for line in (state / 'calls.jsonl').read_text(encoding='utf-8').splitlines()]
-    assert calls[0][:3] == ['acp', '--stdio', '--app-data-dir']
-    assert calls[0][3].startswith('graftling-models-')
-    # Temp app-data directory under ~/.gemini was deleted in finally:, and antigravity-cli was never touched.
     gemini = fake_home / '.gemini'
-    assert not list(gemini.glob('graftling-models-*'))
-    assert not (gemini / DEFAULT_APP_DATA_DIR).exists()
-
-    # Even when session/new fails before returning sessionId, finally: still deletes the temp dir.
-    monkeypatch.setenv('AGY_STANDIN_LOGGED_OUT', '1')
-    with pytest.raises(RuntimeAdapterError):
-        list_models(str(launcher))
-    assert not list(gemini.glob('graftling-models-*'))
-    monkeypatch.delenv('AGY_STANDIN_LOGGED_OUT')
-
-    # Respects explicit --gemini-dir and cleans up under it.
-    custom_gemini = tmp_path / 'custom-gemini'
-    found_custom = list_models(str(launcher), arguments=('--gemini-dir', str(custom_gemini)))
-    assert found_custom['models']
-    assert not list(custom_gemini.glob('graftling-models-*'))
-
-    # Respects explicit --app-data-dir override and cleans that session via cleanup_native_session.
-    found_override = list_models(str(launcher), arguments=('--app-data-dir', 'custom-probe-dir'))
-    assert found_override['models']
-    custom_brain = gemini / 'custom-probe-dir' / 'brain'
-    assert not custom_brain.exists() or list(custom_brain.iterdir()) == []
-
-
-def test_antigravity_child_uses_isolated_app_data_dir_resumes_and_cleans_on_retire(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fake_home = tmp_path / 'home'
-    fake_home.mkdir()
-    monkeypatch.setenv('HOME', str(fake_home))
-    monkeypatch.setenv('AGY_STANDIN_MIRROR_HOME', '1')
-    state = tmp_path / 'agy-state'
-    launcher = install_agy(tmp_path / 'bin', state)
-    monkeypatch.setenv('PATH', str(launcher.parent) + os.pathsep + os.environ.get('PATH', ''))
 
     with _capture_conversation_service(monkeypatch) as http_calls:
         monkeypatch.setenv('ANTIGRAVITY_LS_ADDRESS', '127.0.0.1:43210')
-        monkeypatch.setenv('ANTIGRAVITY_CSRF_TOKEN', 'csrf-secret-token')
-        made = AntigravityMain(tmp_path, config='save_normalized_sessions: true\n')
-        try:
-            created = made('create', runtime='antigravity', instruction='first turn')
-            agent = created['agent']
-            assert made.ended(agent)['last_message'] == 'standin: first turn'
-            session_id = made('status', agent=agent)['result']['session']
+        monkeypatch.setenv('ANTIGRAVITY_CSRF_TOKEN', 'probe-csrf-token')
+        found = list_models(str(launcher))
+        assert found['models']
+        [created] = requests_of(state, 'session/new')
+        assert created is not None
+        calls = [json.loads(line)['argv'] for line in (state / 'calls.jsonl').read_text(encoding='utf-8').splitlines()]
+        assert calls[0] == ['acp', '--stdio']
+        # Probe session was destroyed via DeleteConversation + agy conversations clean --yes + filesystem removal.
+        assert calls[1][:3] == ['conversations', 'clean', '--yes']
+        probe_id = calls[1][3]
+        assert [c['body'] for c in http_calls if c['url'].endswith('/DeleteConversation')] == [
+            {'conversationId': probe_id},
+        ]
+        assert not (gemini / DEFAULT_APP_DATA_DIR / 'brain' / probe_id).exists()
+        assert not (gemini / DEFAULT_APP_DATA_DIR / 'conversations' / f'{probe_id}.pb').exists()
+        assert not list(gemini.glob('graftling-models-*'))
 
-            # Default child launches with --app-data-dir graftling-children and skips unnecessary HTTP archive.
-            calls = [json.loads(line) for line in (state / 'calls.jsonl').read_text(encoding='utf-8').splitlines()]
-            assert calls[0]['argv'] == ['acp', '--stdio', '--app-data-dir', CHILD_APP_DATA_DIR]
-            for entry in calls:
-                assert not [name for name in entry['env_names'] if name.upper().startswith('ANTIGRAVITY_')]
-            assert http_calls == []
-            assert (fake_home / '.gemini' / CHILD_APP_DATA_DIR / 'brain' / session_id).is_dir()
-            assert not (fake_home / '.gemini' / DEFAULT_APP_DATA_DIR).exists()
+        # Verify the Linux/WSL2 stand-in genuinely rejects non-default --app-data-dir with Authentication required.
+        with pytest.raises(RuntimeAdapterError, match='Authentication required'):
+            list_models(str(launcher), arguments=('--app-data-dir', 'custom-probe-dir'))
 
-            # Multi-turn resume via session/load works inside graftling-children.
-            made('resume', agent=agent, message='second turn')
-            assert made.ended(agent)['last_message'] == 'standin: second turn'
+        # When session/new fails because agy is logged out, raises cleanly without leaving probe directories.
+        monkeypatch.setenv('AGY_STANDIN_LOGGED_OUT', '1')
+        with pytest.raises(RuntimeAdapterError, match='Authentication required'):
+            list_models(str(launcher))
+        monkeypatch.delenv('AGY_STANDIN_LOGGED_OUT')
 
-            # Retire cleans ~/.gemini/graftling-children without calling default-store DeleteConversation.
-            retired = made('retire', agent=agent)
-            assert retired['result']['retired'] is True
-            assert not (fake_home / '.gemini' / CHILD_APP_DATA_DIR / 'brain' / session_id).exists()
-            assert not (fake_home / '.gemini' / CHILD_APP_DATA_DIR / 'conversations' / f'{session_id}.pb').exists()
-            assert http_calls == []
+        # Respects explicit --gemini-dir under default-store auth and cleans up the probe session there.
+        custom_gemini = tmp_path / 'custom-gemini'
+        found_custom = list_models(str(launcher), arguments=('--gemini-dir', str(custom_gemini)))
+        assert found_custom['models']
+        custom_default_brain = custom_gemini / DEFAULT_APP_DATA_DIR / 'brain'
+        assert not custom_default_brain.exists() or list(custom_default_brain.iterdir()) == []
 
-            # Session v5 archive remains completely readable after retirement.
-            read = made('session_read', agent=agent, content='text', start=0)['result']
-            assert any('second turn' in item.get('text', '') for item in read['events'])
-        finally:
-            made.stop()
+        # Respects explicit --app-data-dir override (e.g. macOS Keychain) and cleans that session via cleanup_native_session.
+        monkeypatch.delenv('AGY_STANDIN_DEFAULT_STORE_AUTH_ONLY')
+        found_override = list_models(str(launcher), arguments=('--app-data-dir', 'custom-probe-dir'))
+        assert found_override['models']
+        custom_brain = gemini / 'custom-probe-dir' / 'brain'
+        assert not custom_brain.exists() or list(custom_brain.iterdir()) == []
 
 
-def test_antigravity_explicit_default_app_data_override_archives_and_cleans(
+def test_antigravity_child_linux_wsl_default_store_dual_archive_and_driver_retire(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When a caller explicitly overrides --app-data-dir antigravity-cli, archive & DeleteConversation run."""
+    """Linux/WSL2 default-store-only auth: create, resume, dual-boundary archiving, and driver retire DeleteConversation."""
+    fake_home = tmp_path / 'home'
+    fake_home.mkdir()
+    monkeypatch.setenv('HOME', str(fake_home))
+    monkeypatch.setenv('AGY_STANDIN_MIRROR_HOME', '1')
+    monkeypatch.setenv('AGY_STANDIN_DEFAULT_STORE_AUTH_ONLY', '1')
+    monkeypatch.delenv('ANTIGRAVITY_LS_ADDRESS', raising=False)
+    monkeypatch.delenv('ANTIGRAVITY_CSRF_TOKEN', raising=False)
+    state = tmp_path / 'agy-state'
+    launcher = install_agy(tmp_path / 'bin', state)
+    root = tmp_path / 'agents'
+    root.mkdir()
+    (root / 'config.yml').write_text('save_normalized_sessions: true\n', encoding='utf-8')
+    cwd = tmp_path / 'project'
+    cwd.mkdir()
+
+    with _capture_conversation_service(monkeypatch) as http_calls:
+        driver = AntigravityDriver({
+            'executable': str(launcher),
+            'worktree_path': str(cwd),
+            'arguments': [],
+        })
+        # Wire in-memory conversation_service only (no ANTIGRAVITY_* in os.environ) to verify
+        # both execution archiving and AgentControl.retire passing conversation_endpoint.
+        driver.conversation_service = lambda: ('127.0.0.1:43210', 'driver-csrf-token')
+        control = AgentControl(root, {'antigravity': driver})
+        call = bind(control, Caller('host', None, 'main-session', 'antigravity'))
+
+        created = call({'action': 'create', 'runtime': 'antigravity', 'instruction': 'first turn'}).document
+        agent = created['agent']
+        done1 = call({'action': 'wait', 'agent': agent, 'timeout_seconds': 15}).document
+        assert done1['result']['last_result']['last_message'] == 'standin: first turn'
+        session_id = done1['result']['session']
+
+        # Default child launches without --app-data-dir so Linux/WSL2 default-store auth succeeds.
+        calls = [json.loads(line) for line in (state / 'calls.jsonl').read_text(encoding='utf-8').splitlines()]
+        assert calls[0]['argv'] == ['acp', '--stdio']
+        for entry in calls:
+            assert not [name for name in entry['env_names'] if name.upper().startswith('ANTIGRAVITY_')]
+        assert (fake_home / '.gemini' / DEFAULT_APP_DATA_DIR / 'brain' / session_id).is_dir()
+        assert not (fake_home / '.gemini' / CHILD_APP_DATA_DIR).exists()
+
+        # Dual-boundary archiving: UpdateConversation(archived=True) ran at session/new bind AND in finally: after turn end.
+        updates = [c for c in http_calls if c['url'].endswith('/UpdateConversation')]
+        assert len(updates) == 2
+        assert all(c['body'] == {'conversationId': session_id, 'annotations': {'archived': True}} for c in updates)
+        assert all(c['token'] == 'driver-csrf-token' for c in updates)
+
+        # Multi-turn resume via session/load also runs in default antigravity-cli and archives at both boundaries.
+        call({'action': 'resume', 'agent': agent, 'message': 'second turn'})
+        done2 = call({'action': 'wait', 'agent': agent, 'timeout_seconds': 15}).document
+        assert done2['result']['last_result']['last_message'] == 'standin: second turn'
+        calls = [json.loads(line) for line in (state / 'calls.jsonl').read_text(encoding='utf-8').splitlines()]
+        assert calls[1]['argv'] == ['acp', '--stdio']
+        updates = [c for c in http_calls if c['url'].endswith('/UpdateConversation')]
+        assert len(updates) == 4
+
+        # Retire passes driver.conversation_service -> DeleteConversation + agy conversations clean + residual cleanup.
+        retired = call({'action': 'retire', 'agent': agent}).document
+        assert retired['result']['retired'] is True
+        assert not (fake_home / '.gemini' / DEFAULT_APP_DATA_DIR / 'brain' / session_id).exists()
+        assert not (fake_home / '.gemini' / DEFAULT_APP_DATA_DIR / 'conversations' / f'{session_id}.pb').exists()
+        deletes = [c for c in http_calls if c['url'].endswith('/DeleteConversation')]
+        assert [(c['token'], c['body']) for c in deletes] == [
+            ('driver-csrf-token', {'conversationId': session_id}),
+        ]
+
+        # Session v5 archive remains completely readable after retirement.
+        read = call({'action': 'session_read', 'agent': agent, 'content': 'text', 'start': 0}).document['result']
+        assert any('second turn' in item.get('text', '') for item in read['events'])
+
+
+def test_antigravity_explicit_app_data_override_is_preserved(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Explicit --app-data-dir override stays intact and cleans strictly within that override directory."""
     fake_home = tmp_path / 'home'
     fake_home.mkdir()
     monkeypatch.setenv('HOME', str(fake_home))
@@ -253,102 +348,96 @@ def test_antigravity_explicit_default_app_data_override_archives_and_cleans(
         driver = AntigravityDriver({
             'executable': str(launcher),
             'worktree_path': str(cwd),
-            'arguments': ['--app-data-dir', DEFAULT_APP_DATA_DIR],
+            'arguments': ['--app-data-dir', 'custom-child-store'],
         })
         control = AgentControl(root, {'antigravity': driver})
         call = bind(control, Caller('host', None, 'main-session', 'antigravity'))
 
-        created = call({'action': 'create', 'runtime': 'antigravity', 'instruction': 'default store turn'}).document
+        created = call({'action': 'create', 'runtime': 'antigravity', 'instruction': 'custom store turn'}).document
         agent = created['agent']
         done = call({'action': 'wait', 'agent': agent, 'timeout_seconds': 15}).document
-        assert done['result']['last_result']['last_message'] == 'standin: default store turn'
+        assert done['result']['last_result']['last_message'] == 'standin: custom store turn'
         session_id = done['result']['session']
 
-        # Explicitly overridden default store archives via UpdateConversation on creation.
-        updates = [c for c in http_calls if c['url'].endswith('/UpdateConversation')]
-        assert len(updates) == 1
-        assert updates[0]['body'] == {'conversationId': session_id, 'annotations': {'archived': True}}
-        assert updates[0]['token'] == 'csrf-secret-token'
+        calls = [json.loads(line) for line in (state / 'calls.jsonl').read_text(encoding='utf-8').splitlines()]
+        assert calls[0]['argv'] == ['acp', '--stdio', '--app-data-dir', 'custom-child-store']
+        assert http_calls == []
 
-        # Retire calls DeleteConversation + agy conversations clean --yes + removes residual brain/<id>.
-        default_brain = fake_home / '.gemini' / DEFAULT_APP_DATA_DIR / 'brain' / session_id
-        assert default_brain.is_dir()
+        custom_brain = fake_home / '.gemini' / 'custom-child-store' / 'brain' / session_id
+        assert custom_brain.is_dir()
         retired = call({'action': 'retire', 'agent': agent}).document
         assert retired['result']['retired'] is True
-        assert not default_brain.exists()
-        assert not (fake_home / '.gemini' / DEFAULT_APP_DATA_DIR / 'conversations' / f'{session_id}.pb').exists()
-        deletes = [c for c in http_calls if c['url'].endswith('/DeleteConversation')]
-        assert [c['body'] for c in deletes] == [{'conversationId': session_id}]
+        assert not custom_brain.exists()
+        assert not (fake_home / '.gemini' / 'custom-child-store' / 'conversations' / f'{session_id}.pb').exists()
+        assert http_calls == []
 
 
 def test_antigravity_launch_app_data_selection_rules(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """_launch_app_data keeps graftling-children except for legacy default-only standby resumes."""
+    """_launch_app_data uses default antigravity-cli except for legacy graftling-children-only standby resumes."""
     fake_home = tmp_path / 'home'
     monkeypatch.setenv('HOME', str(fake_home))
     child_store = fake_home / '.gemini' / CHILD_APP_DATA_DIR
     default_store = fake_home / '.gemini' / DEFAULT_APP_DATA_DIR
 
-    # New child sessions always inject graftling-children.
-    assert _launch_app_data(['--sandbox'], None) == (
+    # New child sessions never inject --app-data-dir.
+    assert _launch_app_data(['--sandbox'], None) == (['--sandbox'], DEFAULT_APP_DATA_DIR)
+
+    # Absent in both stores -> stays in default antigravity-cli without injecting flag.
+    assert _launch_app_data([], 'missing-session') == ([], DEFAULT_APP_DATA_DIR)
+
+    # Present in graftling-children only (conversations/<id>.pb) -> injects --app-data-dir graftling-children.
+    (child_store / 'conversations').mkdir(parents=True)
+    (child_store / 'conversations' / 'legacy-pb.pb').write_bytes(b'pb')
+    assert _launch_app_data(['--sandbox'], 'legacy-pb') == (
         ['--app-data-dir', CHILD_APP_DATA_DIR, '--sandbox'], CHILD_APP_DATA_DIR,
     )
 
-    # Absent in both stores -> stays in graftling-children.
-    assert _launch_app_data([], 'missing-session') == (
+    # Present in graftling-children only (brain/<id>) -> injects --app-data-dir graftling-children.
+    (child_store / 'brain' / 'legacy-brain').mkdir(parents=True)
+    assert _launch_app_data([], 'legacy-brain') == (
         ['--app-data-dir', CHILD_APP_DATA_DIR], CHILD_APP_DATA_DIR,
     )
 
-    # Present in default store only (conversations/<id>.pb) -> falls back to default without injecting flag.
+    # Present in both stores -> prefers default antigravity-cli without injecting flag.
     (default_store / 'conversations').mkdir(parents=True)
     (default_store / 'conversations' / 'legacy-pb.pb').write_bytes(b'pb')
-    assert _launch_app_data(['--sandbox'], 'legacy-pb') == (['--sandbox'], DEFAULT_APP_DATA_DIR)
+    assert _launch_app_data([], 'legacy-pb') == ([], DEFAULT_APP_DATA_DIR)
 
-    # Present in default store only (brain/<id>) -> falls back to default without injecting flag.
-    (default_store / 'brain' / 'legacy-brain').mkdir(parents=True)
-    assert _launch_app_data([], 'legacy-brain') == ([], DEFAULT_APP_DATA_DIR)
-
-    # Present in both stores -> prefers graftling-children.
-    (child_store / 'conversations').mkdir(parents=True)
-    (child_store / 'conversations' / 'legacy-pb.pb').write_bytes(b'pb')
-    assert _launch_app_data([], 'legacy-pb') == (
-        ['--app-data-dir', CHILD_APP_DATA_DIR], CHILD_APP_DATA_DIR,
-    )
+    # Present in default store only -> stays in default antigravity-cli without injecting flag.
+    (default_store / 'brain' / 'default-only').mkdir(parents=True)
+    assert _launch_app_data([], 'default-only') == ([], DEFAULT_APP_DATA_DIR)
 
     # Explicit --app-data-dir / --app_data_dir always wins unchanged.
     assert _launch_app_data(['--app-data-dir', 'custom-store'], 'legacy-brain') == (
         ['--app-data-dir', 'custom-store'], 'custom-store',
     )
-    assert _launch_app_data(['--app_data_dir=graftling-children'], 'legacy-brain') == (
-        ['--app_data_dir=graftling-children'], CHILD_APP_DATA_DIR,
+    assert _launch_app_data(['--app_data_dir=antigravity-cli'], 'legacy-brain') == (
+        ['--app_data_dir=antigravity-cli'], DEFAULT_APP_DATA_DIR,
     )
 
-    # Respects explicit --gemini-dir / --gemini_dir when inspecting legacy default storage.
+    # Respects explicit --gemini-dir / --gemini_dir when inspecting legacy graftling-children storage.
     custom_gemini = tmp_path / 'custom-gemini'
-    (custom_gemini / DEFAULT_APP_DATA_DIR / 'conversations').mkdir(parents=True)
-    (custom_gemini / DEFAULT_APP_DATA_DIR / 'conversations' / 'custom-legacy.pb').write_bytes(b'pb')
+    (custom_gemini / CHILD_APP_DATA_DIR / 'conversations').mkdir(parents=True)
+    (custom_gemini / CHILD_APP_DATA_DIR / 'conversations' / 'custom-legacy.pb').write_bytes(b'pb')
     assert _launch_app_data(['--gemini-dir', str(custom_gemini)], 'custom-legacy') == (
-        ['--gemini-dir', str(custom_gemini)], DEFAULT_APP_DATA_DIR,
+        ['--app-data-dir', CHILD_APP_DATA_DIR, '--gemini-dir', str(custom_gemini)], CHILD_APP_DATA_DIR,
     )
     assert _launch_app_data([f'--gemini_dir={custom_gemini}'], 'custom-legacy') == (
-        [f'--gemini_dir={custom_gemini}'], DEFAULT_APP_DATA_DIR,
+        ['--app-data-dir', CHILD_APP_DATA_DIR, f'--gemini_dir={custom_gemini}'], CHILD_APP_DATA_DIR,
     )
-    assert _launch_app_data([], 'custom-legacy') == (
-        ['--app-data-dir', CHILD_APP_DATA_DIR], CHILD_APP_DATA_DIR,
-    )
+    assert _launch_app_data([], 'custom-legacy') == ([], DEFAULT_APP_DATA_DIR)
 
-    # Unsafe session IDs never traverse paths or trigger default-store fallback.
+    # Unsafe session IDs never traverse paths or trigger graftling-children fallback.
     for unsafe_id in ('', '.', '..', '../escape', 'a/b', 'a\\b', 'bad\x00id'):
-        assert _launch_app_data([], unsafe_id) == (
-            ['--app-data-dir', CHILD_APP_DATA_DIR], CHILD_APP_DATA_DIR,
-        )
+        assert _launch_app_data([], unsafe_id) == ([], DEFAULT_APP_DATA_DIR)
 
 
-def test_antigravity_legacy_standby_session_resumes_in_default_store_and_cleans_on_retire(
+def test_antigravity_legacy_graftling_children_standby_resumes_and_cleans_on_retire(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A pre-0.14.5 standby session stored only in antigravity-cli resumes, archives, and cleans on retire."""
+    """A 0.14.5/0.14.6 standby session stored only in graftling-children resumes via fallback and cleans on retire."""
     fake_home = tmp_path / 'home'
     fake_home.mkdir()
     monkeypatch.setenv('HOME', str(fake_home))
@@ -362,66 +451,60 @@ def test_antigravity_legacy_standby_session_resumes_in_default_store_and_cleans_
         monkeypatch.setenv('ANTIGRAVITY_CSRF_TOKEN', 'csrf-legacy-token')
         made = AntigravityMain(tmp_path, config='save_normalized_sessions: true\n')
         try:
-            created = made('create', runtime='antigravity', instruction='pre-upgrade turn')
+            created = made('create', runtime='antigravity', instruction='initial turn')
             agent = created['agent']
-            assert made.ended(agent)['last_message'] == 'standin: pre-upgrade turn'
+            assert made.ended(agent)['last_message'] == 'standin: initial turn'
             session_id = made('status', agent=agent)['result']['session']
 
-            # Relocate the session exclusively to the pre-0.14.5 default store (antigravity-cli).
+            # Relocate the session exclusively to the 0.14.5/0.14.6 isolated store (graftling-children).
             child_store = fake_home / '.gemini' / CHILD_APP_DATA_DIR
             default_store = fake_home / '.gemini' / DEFAULT_APP_DATA_DIR
-            (state / 'brain').mkdir(parents=True, exist_ok=True)
-            shutil.move(str(state / CHILD_APP_DATA_DIR / 'brain' / session_id), str(state / 'brain' / session_id))
-            (default_store / 'brain').mkdir(parents=True, exist_ok=True)
-            (default_store / 'conversations').mkdir(parents=True, exist_ok=True)
-            shutil.move(str(child_store / 'brain' / session_id), str(default_store / 'brain' / session_id))
+            (state / CHILD_APP_DATA_DIR / 'brain').mkdir(parents=True, exist_ok=True)
+            shutil.move(str(state / 'brain' / session_id), str(state / CHILD_APP_DATA_DIR / 'brain' / session_id))
+            (child_store / 'brain').mkdir(parents=True, exist_ok=True)
+            (child_store / 'conversations').mkdir(parents=True, exist_ok=True)
+            shutil.move(str(default_store / 'brain' / session_id), str(child_store / 'brain' / session_id))
             shutil.move(
-                str(child_store / 'conversations' / f'{session_id}.pb'),
                 str(default_store / 'conversations' / f'{session_id}.pb'),
+                str(child_store / 'conversations' / f'{session_id}.pb'),
             )
-            shutil.rmtree(child_store)
-            assert http_calls == []
+            shutil.rmtree(default_store)
+            http_calls.clear()
 
-            # Resume detects conversations/<id>.pb + brain/<id> in antigravity-cli and omits --app-data-dir.
-            made('resume', agent=agent, message='resumed after upgrade')
-            assert made.ended(agent)['last_message'] == 'standin: resumed after upgrade'
+            # Resume detects conversations/<id>.pb + brain/<id> in graftling-children and injects --app-data-dir.
+            made('resume', agent=agent, message='resumed from children')
+            assert made.ended(agent)['last_message'] == 'standin: resumed from children'
 
-            # Resume also falls back when only conversations/<id>.pb is present in antigravity-cli.
-            shutil.rmtree(default_store / 'brain' / session_id)
-            assert (default_store / 'conversations' / f'{session_id}.pb').is_file()
+            # Resume also falls back when only conversations/<id>.pb is present in graftling-children.
+            shutil.rmtree(child_store / 'brain' / session_id)
+            assert (child_store / 'conversations' / f'{session_id}.pb').is_file()
             made('resume', agent=agent, message='resumed from pb only')
             assert made.ended(agent)['last_message'] == 'standin: resumed from pb only'
 
-            # Resume also falls back when only brain/<id> is present in antigravity-cli.
-            (default_store / 'conversations' / f'{session_id}.pb').unlink()
-            assert (default_store / 'brain' / session_id).is_dir()
+            # Resume also falls back when only brain/<id> is present in graftling-children.
+            (child_store / 'conversations' / f'{session_id}.pb').unlink()
+            assert (child_store / 'brain' / session_id).is_dir()
             made('resume', agent=agent, message='resumed from brain only')
             assert made.ended(agent)['last_message'] == 'standin: resumed from brain only'
 
             calls = [json.loads(line) for line in (state / 'calls.jsonl').read_text(encoding='utf-8').splitlines()]
-            assert calls[0]['argv'] == ['acp', '--stdio', '--app-data-dir', CHILD_APP_DATA_DIR]
-            assert [entry['argv'] for entry in calls[1:]] == [['acp', '--stdio']] * 3
+            assert calls[0]['argv'] == ['acp', '--stdio']
+            assert [entry['argv'] for entry in calls[1:]] == [['acp', '--stdio', '--app-data-dir', CHILD_APP_DATA_DIR]] * 3
             for entry in calls:
                 assert not [name for name in entry['env_names'] if name.upper().startswith('ANTIGRAVITY_')]
+            # Resuming inside graftling-children does not call default-store UpdateConversation.
+            assert http_calls == []
 
-            # Each fallback session/load archived best-effort via local ConversationService.
-            updates = [c for c in http_calls if c['url'].endswith('/UpdateConversation')]
-            assert len(updates) == 3
-            assert all(c['body'] == {'conversationId': session_id, 'annotations': {'archived': True}} for c in updates)
-            assert all(c['token'] == 'csrf-legacy-token' for c in updates)
-
-            # Retire cleans antigravity-cli completely while preserving the Session v5 archive.
+            # Retire cleans graftling-children completely without calling default-store DeleteConversation.
             retired = made('retire', agent=agent)
             assert retired['result']['retired'] is True
-            assert not (default_store / 'brain' / session_id).exists()
-            assert not (default_store / 'conversations' / f'{session_id}.pb').exists()
-            assert not child_store.exists()
-            deletes = [c for c in http_calls if c['url'].endswith('/DeleteConversation')]
-            assert [c['body'] for c in deletes] == [{'conversationId': session_id}]
+            assert not (child_store / 'brain' / session_id).exists()
+            assert not (child_store / 'conversations' / f'{session_id}.pb').exists()
+            assert http_calls == []
 
             read = made('session_read', agent=agent, content='text', start=0)['result']
             texts = [item.get('text', '') for item in read['events']]
-            assert any('resumed after upgrade' in text for text in texts)
+            assert any('resumed from children' in text for text in texts)
             assert any('resumed from pb only' in text for text in texts)
             assert any('resumed from brain only' in text for text in texts)
         finally:

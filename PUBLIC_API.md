@@ -618,14 +618,17 @@ Parts for building a host or a consumer on agents (since 0.2.2), also in
   `within_workspace`, the check on `create`'s `workspace` (section 2);
 - `native_session_files(root)`, the native Session files recorded under a data
   root (1.5), and (since 0.14.5) `cleanup_native_session(runtime, session_id, *,
-  executable=None, runtime_home=None, cwd=None, session_file=None, timeout=30.0)`:
+  executable=None, runtime_home=None, cwd=None, session_file=None, timeout=30.0,
+  conversation_endpoint=None)`:
   best-effort, idempotent cleanup of native Runtime storage strictly attributed
   to `(runtime, session_id)` across `antigravity`, `codex`, `claude`, `dsh` and
-  `pi`. For `antigravity` with `runtime_home=None`, cleans both the isolated
-  managed child store (`~/.gemini/graftling-children`) and, when needed for
-  default-store sessions, `~/.gemini/antigravity-cli` (calling local
-  `ConversationService/DeleteConversation` when available, `agy conversations
-  clean --yes <session_id>`, and removing remaining per-session files including
+  `pi`. For `antigravity` with `runtime_home=None`, cleans any legacy
+  `~/.gemini/graftling-children` storage and, for default-store sessions,
+  `~/.gemini/antigravity-cli` (calling local `ConversationService/DeleteConversation`
+  via `conversation_endpoint` — `(address, csrf_token)`, with `_conversation_endpoint`
+  retained as a backward-compatible alias and `conversation_endpoint` taking
+  precedence — or host environment when available, `agy conversations clean --yes
+  <session_id>`, and removing remaining per-session files including
   `brain/<session_id>`); with an explicit `runtime_home`, cleans strictly inside
   `runtime_home`. Raises `ValueError` for an unsupported `runtime` or an
   empty/unsafe `session_id`; otherwise never raises for missing binaries,
@@ -653,7 +656,7 @@ with its own `__all__`:
 | `graftling.codex` | `CodexDriver`, `CodexManagedExecution`, `CodexAppServer`, `CodexExecution`, `CodexSession`, `CodexServerRequest`, `CodexRPCError`, `CodexAdapterError`, `CodexRuntimeContext`, `restore_codex_context`, `validate_codex_launch_request`, `reject_legacy_sandbox_config`, `codex_api_key_env`, `codex_connection_environment`, `find_native_session`, `project_access`, `validate_connection`, `in_thread`, `apply_tools` |
 | `graftling.pi` | `PiDriver`, `PiExecution`, `current_connection`, `session_record`, `session_source`, `verify_main`, `pi_destination`, `apply_tools` |
 | `graftling.dsh` | `DshDriver`, `DshService`, `DshError`, `DshExecution`, `bind_run`, `session_context`, `dsh_version_refusal`, `apply_tools` |
-| `graftling.antigravity` | `AntigravityDriver`, `antigravity_child_driver` (unreleased, 678; 1.9); `AntigravityExecution` (unreleased, 682; 1.9); `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (0.13.0, 670; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir`, `executable_problem`, `temporary_directories`, `registration_command`, `registration_interpreter`, `registration_script`, `remove_registration_script` (0.13.0, 674; 1.8) |
+| `graftling.antigravity` | `AntigravityDriver`, `antigravity_child_driver` (unreleased, 678; 1.9); `AntigravityExecution` (unreleased, 682; 1.9); `archive_conversation`, `delete_conversation` (0.14.7; 1.9); `AntigravityCalls`, `verify_hook_caller`, `antigravity_plugin`, `tool_target` (0.12.0, 657; 1.8); `AgentapiEnvironment`, `NoticePush` (0.13.0, 670; 1.8); `AgentapiHandshake`, `register_agentapi`, `run_sidecar`, `handshake_paths`, `lock_byte`, `sidecar_id`, `sidecar_material`, `remove_sidecar`, `default_gemini_config_dir`, `executable_problem`, `temporary_directories`, `registration_command`, `registration_interpreter`, `registration_script`, `remove_registration_script` (0.13.0, 674; 1.8) |
 | `graftling.sessions` | `SessionArchive` (the JSONL archive; `graftling.SessionArchive` is the interface a backend expects), `ConfiguredSessionArchive`, `JsonlSessionStore`, `archive_path`, `find_session`, `read_events`, `redact_session`, `SESSION_FORMAT_VERSION`, `INITIAL_COLLECTION_TYPE`, `append_stream_record`, `native_record`, `retain_native`, `snapshot_event`, `upgrade_event`, `upgrade_header`, `validate_header`, `validate_session`, `CodexJsonlArchive`, `CodexHistoryArchive`, `NativeInputError`, `rollout_record`, `codex_attachments`, `DshArchive`, `DshLiveFrames`, `attachment_refs`, `attempt_usage`, `collect_jsonl`, `PiArchive`, `AcpArchive` (unreleased, 678; 1.9), `import_native`, `import_sqlite`, `verify_sqlite` |
 
 Session reading (since 466), the parts of `session_read` (1.2) for a host or a
@@ -1557,23 +1560,26 @@ never passes it, so a `create` still cannot choose them.
 own tools, and any other client method agy calls is answered `-32601`), then `session/new`
 with `cwd` and `mcpServers`, or for a later execution of the same Agent (`send` in standby,
 `resume`) `session/load` of the retained Session, which needs `agentCapabilities.loadSession`
-(else `RUNTIME_SESSION_NOT_RESUMABLE`). Since 0.14.5, managed children pass
-`--app-data-dir graftling-children` by default (unless caller arguments explicitly pass
-`--app-data-dir` / `--app_data_dir`), keeping child sessions under
-`~/.gemini/graftling-children` isolated from `~/.gemini/antigravity-cli` and hidden from
-default `ListConversations` / App Inbox views across all hosts while preserving `agy`'s
-existing login and multi-turn `session/load` without reading or copying any credentials
-(verified on a real `agy` host). When an explicit override runs in `antigravity-cli`,
-newly created conversations are archived best-effort (`annotations.archived = true`) via
-Antigravity's local `ConversationService/UpdateConversation` when the host holds
-`ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN` (never forwarding `ANTIGRAVITY_*` to
-the child process). Since 0.14.6, when resuming an existing Session (`session/load`)
+(else `RUNTIME_SESSION_NOT_RESUMABLE`). Since 0.14.7, managed children run against `agy`'s
+default `antigravity-cli` app-data store without injecting `--app-data-dir` (unless caller
+arguments explicitly pass `--app-data-dir` / `--app_data_dir`), preserving `agy`'s native
+file-backed login on Linux and WSL2 as well as system-keychain logins on macOS without
+reading or copying any credentials. When resuming an existing Session (`session/load`)
 without an explicit `--app-data-dir` / `--app_data_dir`, if the Session has no native
-storage under `graftling-children` (`conversations/<id>.pb` or `brain/<id>`) and exists
-under `antigravity-cli`, graftling loads it from `antigravity-cli` (without injecting
-`--app-data-dir graftling-children`) and archives it best-effort via `UpdateConversation`
-when available (verified by unit and stand-in tests). On retirement, `AgentControl.retire` cleans native storage via
-`cleanup_native_session` while keeping the normalized Session v5 `AcpArchive` intact.
+storage under `antigravity-cli` (`conversations/<id>.pb` or `brain/<id>`) and exists under
+`graftling-children` (a standby child Session created under 0.14.5/0.14.6), graftling
+injects `--app-data-dir graftling-children` to resume it seamlessly. While running in
+`antigravity-cli`, graftling invokes best-effort `archive_conversation`
+(`ConversationService/UpdateConversation` with `annotations.archived = true`) both right
+after `session/new` / `session/load` binding and again in `finally:` after closing the
+execution so finishing a `session/prompt` turn does not leave the child conversation
+unarchived in App Inbox, while `session/load` continues working across turns and
+`ANTIGRAVITY_*` variables are never forwarded to the child process (verified by unit and
+stand-in tests). On retirement, `AgentControl.retire` cleans native storage via
+`cleanup_native_session` — passing the registered `antigravity` driver's live
+`conversation_service` endpoint as `conversation_endpoint` for best-effort
+`delete_conversation` alongside `agy conversations clean --yes` and per-session file
+cleanup — while keeping the normalized Session v5 `AcpArchive` intact.
 Updates agy replays for `session/load` are not
 collected again. Each turn is one `session/prompt`; `send` while a turn runs queues the
 message as the next `session/prompt` of the same Session, as ACP has no input into a running
@@ -1626,11 +1632,11 @@ sees it and does not act as a host there (1.8).
 **Models.** `models` and `create`'s model check ask a fresh `agy acp --stdio` of the host's
 `executable` (`initialize` and `session/new` in an empty temporary directory, no prompt) for
 the models of this login (`models.availableModels`); provider `antigravity`,
-`supported_efforts` `null`. Since 0.14.5, `list_models` passes a per-call unique relative
-`--app-data-dir graftling-models-<hex>` (unless caller arguments specify `--app-data-dir`)
-and removes that entire temporary `~/.gemini/graftling-models-<hex>` directory in `finally:`
-after closing `agy acp`, so model discovery never touches `antigravity-cli` and leaves zero
-residue even if `session/new` fails before returning a session ID. A `create` `model` (or the host's default `model`) is switched to
+`supported_efforts` `null`. Since 0.14.7, `list_models` runs `agy acp --stdio` against the
+default `antigravity-cli` store without injecting `--app-data-dir` (unless caller arguments
+specify `--app-data-dir`) so model discovery uses `agy`'s native login on Linux and WSL2 as
+well as macOS and Windows, captures `sessionId`, closes `agy acp`, and removes that empty
+probe session best-effort in `finally:` via `cleanup_native_session`. A `create` `model` (or the host's default `model`) is switched to
 with `session/set_model`; a model agy does not offer fails the run with `RUNTIME_MODEL_UNAVAILABLE`, never another model. Without one the
 child runs agy's current model, which `status` shows as `resolved_model`. agy's model ids end
 with their thinking level (`-low`, `-medium`, `-high`, `-xhigh`). `reasoning_effort` sets agy's

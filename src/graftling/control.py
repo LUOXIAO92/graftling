@@ -1629,10 +1629,14 @@ class AgentControl:
             arguments = source.get("arguments") if isinstance(source.get("arguments"), (list, tuple)) else ()
             explicit_dir = _flag_value(arguments, ("--app-data-dir", "--app_data_dir"))
             gemini_dir = _flag_value(arguments, ("--gemini-dir", "--gemini_dir"))
-            if explicit_dir is not None and (explicit_dir != DEFAULT_APP_DATA_DIR or gemini_dir is not None):
-                runtime_home = app_data_path(explicit_dir, gemini_dir)
+            effective_dir = explicit_dir or DEFAULT_APP_DATA_DIR
+            if effective_dir != DEFAULT_APP_DATA_DIR or gemini_dir is not None:
+                runtime_home = app_data_path(effective_dir, gemini_dir)
             driver = self.drivers.get("antigravity")
-            conversation_endpoint = _conversation_endpoint(getattr(driver, "conversation_service", None))
+            try:
+                conversation_endpoint = _conversation_endpoint(getattr(driver, "conversation_service", None))
+            except Exception:  # noqa: BLE001 - best-effort lookup only
+                conversation_endpoint = None
         elif runtime == "codex":
             arguments = adapter_req.get("arguments")
             if isinstance(arguments, list) and arguments and isinstance(arguments[0], str):
@@ -1669,7 +1673,7 @@ class AgentControl:
                     runtime_home=runtime_home,
                     cwd=cwd if isinstance(cwd, str) else None,
                     session_file=session_file,
-                    _conversation_endpoint=conversation_endpoint,
+                    conversation_endpoint=conversation_endpoint,
                 )
             except Exception:  # noqa: BLE001 - never fail retirement
                 pass

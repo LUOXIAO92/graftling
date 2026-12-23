@@ -488,6 +488,7 @@ def cleanup_native_session(
     cwd: Path | str | None = None,
     session_file: Path | str | None = None,
     timeout: float = CLEANUP_TIMEOUT,
+    conversation_endpoint: tuple[str, str] | None = None,
     _conversation_endpoint: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """Best-effort, idempotent removal of one native Runtime child Session.
@@ -514,6 +515,12 @@ def cleanup_native_session(
         Optional explicit native session file or directory recorded for this Session.
     timeout
         Seconds allowed for any native CLI or RPC cleanup call (default ``30.0``).
+    conversation_endpoint
+        Optional ``(address, csrf_token)`` pair for Antigravity's local
+        ``ConversationService`` (used for best-effort ``DeleteConversation``
+        before CLI/filesystem cleanup). ``_conversation_endpoint`` is retained
+        as a backward-compatible alias; ``conversation_endpoint`` takes
+        precedence when provided.
 
     Returns
     -------
@@ -531,13 +538,14 @@ def cleanup_native_session(
     work_dir = Path(cwd) if cwd is not None else None
     recorded = Path(session_file) if session_file is not None else None
     if runtime == 'antigravity':
+        endpoint = conversation_endpoint if conversation_endpoint is not None else _conversation_endpoint
         return _cleanup_antigravity(
             session_id,
             executable=executable,
             runtime_home=home,
             session_file=recorded,
             timeout=timeout,
-            conversation_endpoint=_conversation_endpoint,
+            conversation_endpoint=endpoint,
         )
     if runtime == 'codex':
         return _cleanup_codex(session_id, executable=executable, runtime_home=home,

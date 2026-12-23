@@ -13,6 +13,44 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## 0.14.7 (compatible)
+
+### Added
+
+- Public Antigravity `ConversationService` helpers (`graftling.antigravity.archive_conversation`
+  and `graftling.antigravity.delete_conversation`, listed in `PUBLIC_API.md` 1.3 and
+  `graftling.antigravity.__all__`).
+- Public `conversation_endpoint: tuple[str, str] | None = None` keyword argument on
+  `graftling.cleanup_native_session` (`PUBLIC_API.md` 1.3), retaining
+  `_conversation_endpoint` as a backward-compatible alias (`conversation_endpoint` takes
+  precedence when provided).
+
+### Fixed
+
+- Antigravity (`agy acp`) cross-OS default-store login compatibility (Linux/WSL2/macOS/Windows)
+  and dual-boundary child archiving:
+  - `_launch_app_data` no longer injects `--app-data-dir graftling-children` for new child
+    Sessions or resumed Sessions present in `antigravity-cli` (or absent from both stores),
+    preserving `agy`'s file-backed native login in `~/.gemini/antigravity-cli` on headless
+    Linux and WSL2 without reading or copying credentials. Any explicit caller
+    `--app-data-dir` / `--app_data_dir` stays unchanged, and resuming an existing standby
+    Session (`session/load`) that is absent from `antigravity-cli` and present in
+    `graftling-children` (from 0.14.5/0.14.6) still injects `--app-data-dir
+    graftling-children`.
+  - `list_models` runs `agy acp --stdio` against the default `antigravity-cli` store
+    without injecting `--app-data-dir graftling-models-*` (unless caller arguments specify
+    `--app-data-dir`), captures `sessionId`, closes `agy acp`, and removes the empty probe
+    session best-effort in `finally:` via `cleanup_native_session`.
+  - `AntigravityExecution.run` now invokes best-effort `_hide_child_session()` both right
+    after `session/new` / `session/load` binding and again in `finally:` after closing the
+    process so completing a `session/prompt` turn does not leave a child conversation
+    unarchived in App Inbox.
+  - `AgentControl._cleanup_retired_sessions` passes the registered `antigravity` driver's
+    live `conversation_service` endpoint to `cleanup_native_session` via the public
+    `conversation_endpoint` keyword argument.
+  - Verified by unit and stand-in tests, including Linux/WSL2 default-store-only login
+    simulation.
+
 ## 0.14.6 (compatible)
 
 ### Fixed

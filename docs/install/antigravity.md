@@ -322,8 +322,8 @@ child of this host: agy 1.5.20 offers `default`, `accept-edits`, `auto` and `pla
 not inspect or manage that login.
 
 **Models.** `models` with `"runtime": "antigravity"` asks a fresh `agy acp` for this
-login's models (no prompt is sent, so no quota is used; agy may record that empty
-Session). `create` runs exactly the `model` you name, or fails; without one, agy's current
+login's models (no prompt is sent, so no quota is used; graftling removes the empty probe
+session best-effort after closing `agy acp`). `create` runs exactly the `model` you name, or fails; without one, agy's current
 model, shown as `resolved_model` in `status`. `reasoning_effort` sets agy's thinking level
 (`low`, `medium`, `high`, `xhigh`).
 
