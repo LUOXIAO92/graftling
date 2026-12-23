@@ -77,6 +77,39 @@ def app_data_path(app_data_dir: str, gemini_dir: str | None = None) -> Path:
     return base / app_data_dir
 
 
+def _has_native_session(app_data: Path, session_id: str) -> bool:
+    """Whether ``app_data`` holds native per-session storage for ``session_id``."""
+    if (not isinstance(session_id, str) or not session_id or session_id in {'.', '..'}
+            or any(character in session_id for character in ('/', '\\', '\x00'))):
+        return False
+    return ((app_data / 'conversations' / f'{session_id}.pb').exists()
+            or (app_data / 'brain' / session_id).exists())
+
+
+def _launch_app_data(
+    arguments: Sequence[str],
+    expected_session: str | None,
+) -> tuple[list[str], str]:
+    """Return ``(launch_arguments, effective_app_data_dir)`` for a child execution.
+
+    Preserves any explicit caller ``--app-data-dir`` / ``--app_data_dir``.
+    Otherwise new sessions run in :data:`CHILD_APP_DATA_DIR`, and resumed
+    sessions fall back to :data:`DEFAULT_APP_DATA_DIR` when ``expected_session``
+    is absent from :data:`CHILD_APP_DATA_DIR` and present in
+    :data:`DEFAULT_APP_DATA_DIR` (pre-0.14.5 standby child sessions).
+    """
+    launch_args = list(arguments)
+    explicit_dir = _flag_value(launch_args, ('--app-data-dir', '--app_data_dir'))
+    if explicit_dir is not None:
+        return launch_args, explicit_dir
+    if expected_session:
+        gemini_dir = _flag_value(launch_args, ('--gemini-dir', '--gemini_dir'))
+        if (not _has_native_session(app_data_path(CHILD_APP_DATA_DIR, gemini_dir), expected_session)
+                and _has_native_session(app_data_path(DEFAULT_APP_DATA_DIR, gemini_dir), expected_session)):
+            return launch_args, DEFAULT_APP_DATA_DIR
+    return ['--app-data-dir', CHILD_APP_DATA_DIR, *launch_args], CHILD_APP_DATA_DIR
+
+
 def _conversation_endpoint(
     conversation_service: Callable[[], tuple[str, str] | None] | None = None,
 ) -> tuple[str, str] | None:
@@ -790,13 +823,10 @@ class AntigravityExecution:
         with ExitStack() as resources:
             address = resources.enter_context(self.bind_connection())
             cwd = Path(self.request['worktree_path'])
-            arguments = list(self.request.get('arguments') or ())
-            explicit_dir = _flag_value(arguments, ('--app-data-dir', '--app_data_dir'))
-            if explicit_dir is None:
-                arguments = ['--app-data-dir', CHILD_APP_DATA_DIR, *arguments]
-                self._app_data_dir = CHILD_APP_DATA_DIR
-            else:
-                self._app_data_dir = explicit_dir
+            arguments, self._app_data_dir = _launch_app_data(
+                self.request.get('arguments') or (),
+                self.expected,
+            )
             argv = agy_argv(self.request['executable'], arguments)
             self.process = AcpProcess(argv, cwd, child_launch_environment(self.request, self.member_marker),
                                       self.directory / 'stderr.log', marker=self.member_marker,
@@ -820,7 +850,7 @@ class AntigravityExecution:
                     self.session = result.get('sessionId')
                     if not isinstance(self.session, str) or not self.session:
                         raise RuntimeAdapterError('RUNTIME_SESSION_MISSING', 'agy acp returned no Session.')
-                    self._hide_child_session()
+                self._hide_child_session()
                 self._choose_model(result)
                 self.collector = self.archive_collector()
                 self.created(self.session, pid)
@@ -857,12 +887,13 @@ class AntigravityExecution:
                 'last_agent_message': last}
 
     def _hide_child_session(self) -> None:
-        """Best-effort archive of a newly created child conversation when running in default ``antigravity-cli``.
+        """Best-effort archive of a child conversation when running in default ``antigravity-cli``.
 
         Managed children normally run in isolated ``--app-data-dir graftling-children``
         and are already absent from default ``ListConversations`` / App Inbox views;
-        when an explicit caller override runs in ``antigravity-cli``, archive it
-        immediately while ``session/load`` continues working across turns.
+        when an explicit caller override or pre-0.14.5 standby resume runs in
+        ``antigravity-cli``, archive it while ``session/load`` continues working
+        across turns.
         """
         if not self.session or self._app_data_dir != DEFAULT_APP_DATA_DIR:
             return

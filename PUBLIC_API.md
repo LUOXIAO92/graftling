@@ -1567,7 +1567,12 @@ existing login and multi-turn `session/load` without reading or copying any cred
 newly created conversations are archived best-effort (`annotations.archived = true`) via
 Antigravity's local `ConversationService/UpdateConversation` when the host holds
 `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN` (never forwarding `ANTIGRAVITY_*` to
-the child process). On retirement, `AgentControl.retire` cleans native storage via
+the child process). Since 0.14.6, when resuming an existing Session (`session/load`)
+without an explicit `--app-data-dir` / `--app_data_dir`, if the Session has no native
+storage under `graftling-children` (`conversations/<id>.pb` or `brain/<id>`) and exists
+under `antigravity-cli`, graftling loads it from `antigravity-cli` (without injecting
+`--app-data-dir graftling-children`) and archives it best-effort via `UpdateConversation`
+when available (verified by unit and stand-in tests). On retirement, `AgentControl.retire` cleans native storage via
 `cleanup_native_session` while keeping the normalized Session v5 `AcpArchive` intact.
 Updates agy replays for `session/load` are not
 collected again. Each turn is one `session/prompt`; `send` while a turn runs queues the

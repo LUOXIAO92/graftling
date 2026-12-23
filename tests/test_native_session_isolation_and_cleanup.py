@@ -5,6 +5,7 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+import shutil
 import sqlite3
 import sys
 from typing import Any, Iterator
@@ -14,7 +15,9 @@ import pytest
 
 import graftling
 from graftling import AgentControl, Caller, bind, cleanup_native_session, discover_models
-from graftling.antigravity.acp import CHILD_APP_DATA_DIR, DEFAULT_APP_DATA_DIR, list_models
+from graftling.antigravity.acp import (
+    CHILD_APP_DATA_DIR, DEFAULT_APP_DATA_DIR, _launch_app_data, list_models,
+)
 from graftling.antigravity.driver import AntigravityDriver
 from graftling.antigravity.push import AgentapiEnvironment
 from graftling.codex.driver import CodexDriver
@@ -101,9 +104,9 @@ def _capture_conversation_service(monkeypatch: pytest.MonkeyPatch) -> Iterator[l
     yield calls
 
 
-def test_public_api_exports_cleanup_and_version_0_14_5() -> None:
-    """cleanup_native_session is exported, listed in PUBLIC_API.md 1.3, and manifests match 0.14.5."""
-    assert graftling.__version__ == '0.14.5'
+def test_public_api_exports_cleanup_and_version_0_14_6() -> None:
+    """cleanup_native_session is exported, listed in PUBLIC_API.md 1.3, and manifests match 0.14.6."""
+    assert graftling.__version__ == '0.14.6'
     assert 'cleanup_native_session' in graftling.__all__
     assert callable(graftling.cleanup_native_session)
     assert '`cleanup_native_session(' in CONTRACT
@@ -276,6 +279,153 @@ def test_antigravity_explicit_default_app_data_override_archives_and_cleans(
         assert not (fake_home / '.gemini' / DEFAULT_APP_DATA_DIR / 'conversations' / f'{session_id}.pb').exists()
         deletes = [c for c in http_calls if c['url'].endswith('/DeleteConversation')]
         assert [c['body'] for c in deletes] == [{'conversationId': session_id}]
+
+
+def test_antigravity_launch_app_data_selection_rules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """_launch_app_data keeps graftling-children except for legacy default-only standby resumes."""
+    fake_home = tmp_path / 'home'
+    monkeypatch.setenv('HOME', str(fake_home))
+    child_store = fake_home / '.gemini' / CHILD_APP_DATA_DIR
+    default_store = fake_home / '.gemini' / DEFAULT_APP_DATA_DIR
+
+    # New child sessions always inject graftling-children.
+    assert _launch_app_data(['--sandbox'], None) == (
+        ['--app-data-dir', CHILD_APP_DATA_DIR, '--sandbox'], CHILD_APP_DATA_DIR,
+    )
+
+    # Absent in both stores -> stays in graftling-children.
+    assert _launch_app_data([], 'missing-session') == (
+        ['--app-data-dir', CHILD_APP_DATA_DIR], CHILD_APP_DATA_DIR,
+    )
+
+    # Present in default store only (conversations/<id>.pb) -> falls back to default without injecting flag.
+    (default_store / 'conversations').mkdir(parents=True)
+    (default_store / 'conversations' / 'legacy-pb.pb').write_bytes(b'pb')
+    assert _launch_app_data(['--sandbox'], 'legacy-pb') == (['--sandbox'], DEFAULT_APP_DATA_DIR)
+
+    # Present in default store only (brain/<id>) -> falls back to default without injecting flag.
+    (default_store / 'brain' / 'legacy-brain').mkdir(parents=True)
+    assert _launch_app_data([], 'legacy-brain') == ([], DEFAULT_APP_DATA_DIR)
+
+    # Present in both stores -> prefers graftling-children.
+    (child_store / 'conversations').mkdir(parents=True)
+    (child_store / 'conversations' / 'legacy-pb.pb').write_bytes(b'pb')
+    assert _launch_app_data([], 'legacy-pb') == (
+        ['--app-data-dir', CHILD_APP_DATA_DIR], CHILD_APP_DATA_DIR,
+    )
+
+    # Explicit --app-data-dir / --app_data_dir always wins unchanged.
+    assert _launch_app_data(['--app-data-dir', 'custom-store'], 'legacy-brain') == (
+        ['--app-data-dir', 'custom-store'], 'custom-store',
+    )
+    assert _launch_app_data(['--app_data_dir=graftling-children'], 'legacy-brain') == (
+        ['--app_data_dir=graftling-children'], CHILD_APP_DATA_DIR,
+    )
+
+    # Respects explicit --gemini-dir / --gemini_dir when inspecting legacy default storage.
+    custom_gemini = tmp_path / 'custom-gemini'
+    (custom_gemini / DEFAULT_APP_DATA_DIR / 'conversations').mkdir(parents=True)
+    (custom_gemini / DEFAULT_APP_DATA_DIR / 'conversations' / 'custom-legacy.pb').write_bytes(b'pb')
+    assert _launch_app_data(['--gemini-dir', str(custom_gemini)], 'custom-legacy') == (
+        ['--gemini-dir', str(custom_gemini)], DEFAULT_APP_DATA_DIR,
+    )
+    assert _launch_app_data([f'--gemini_dir={custom_gemini}'], 'custom-legacy') == (
+        [f'--gemini_dir={custom_gemini}'], DEFAULT_APP_DATA_DIR,
+    )
+    assert _launch_app_data([], 'custom-legacy') == (
+        ['--app-data-dir', CHILD_APP_DATA_DIR], CHILD_APP_DATA_DIR,
+    )
+
+    # Unsafe session IDs never traverse paths or trigger default-store fallback.
+    for unsafe_id in ('', '.', '..', '../escape', 'a/b', 'a\\b', 'bad\x00id'):
+        assert _launch_app_data([], unsafe_id) == (
+            ['--app-data-dir', CHILD_APP_DATA_DIR], CHILD_APP_DATA_DIR,
+        )
+
+
+def test_antigravity_legacy_standby_session_resumes_in_default_store_and_cleans_on_retire(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pre-0.14.5 standby session stored only in antigravity-cli resumes, archives, and cleans on retire."""
+    fake_home = tmp_path / 'home'
+    fake_home.mkdir()
+    monkeypatch.setenv('HOME', str(fake_home))
+    monkeypatch.setenv('AGY_STANDIN_MIRROR_HOME', '1')
+    state = tmp_path / 'agy-state'
+    launcher = install_agy(tmp_path / 'bin', state)
+    monkeypatch.setenv('PATH', str(launcher.parent) + os.pathsep + os.environ.get('PATH', ''))
+
+    with _capture_conversation_service(monkeypatch) as http_calls:
+        monkeypatch.setenv('ANTIGRAVITY_LS_ADDRESS', '127.0.0.1:43210')
+        monkeypatch.setenv('ANTIGRAVITY_CSRF_TOKEN', 'csrf-legacy-token')
+        made = AntigravityMain(tmp_path, config='save_normalized_sessions: true\n')
+        try:
+            created = made('create', runtime='antigravity', instruction='pre-upgrade turn')
+            agent = created['agent']
+            assert made.ended(agent)['last_message'] == 'standin: pre-upgrade turn'
+            session_id = made('status', agent=agent)['result']['session']
+
+            # Relocate the session exclusively to the pre-0.14.5 default store (antigravity-cli).
+            child_store = fake_home / '.gemini' / CHILD_APP_DATA_DIR
+            default_store = fake_home / '.gemini' / DEFAULT_APP_DATA_DIR
+            (state / 'brain').mkdir(parents=True, exist_ok=True)
+            shutil.move(str(state / CHILD_APP_DATA_DIR / 'brain' / session_id), str(state / 'brain' / session_id))
+            (default_store / 'brain').mkdir(parents=True, exist_ok=True)
+            (default_store / 'conversations').mkdir(parents=True, exist_ok=True)
+            shutil.move(str(child_store / 'brain' / session_id), str(default_store / 'brain' / session_id))
+            shutil.move(
+                str(child_store / 'conversations' / f'{session_id}.pb'),
+                str(default_store / 'conversations' / f'{session_id}.pb'),
+            )
+            shutil.rmtree(child_store)
+            assert http_calls == []
+
+            # Resume detects conversations/<id>.pb + brain/<id> in antigravity-cli and omits --app-data-dir.
+            made('resume', agent=agent, message='resumed after upgrade')
+            assert made.ended(agent)['last_message'] == 'standin: resumed after upgrade'
+
+            # Resume also falls back when only conversations/<id>.pb is present in antigravity-cli.
+            shutil.rmtree(default_store / 'brain' / session_id)
+            assert (default_store / 'conversations' / f'{session_id}.pb').is_file()
+            made('resume', agent=agent, message='resumed from pb only')
+            assert made.ended(agent)['last_message'] == 'standin: resumed from pb only'
+
+            # Resume also falls back when only brain/<id> is present in antigravity-cli.
+            (default_store / 'conversations' / f'{session_id}.pb').unlink()
+            assert (default_store / 'brain' / session_id).is_dir()
+            made('resume', agent=agent, message='resumed from brain only')
+            assert made.ended(agent)['last_message'] == 'standin: resumed from brain only'
+
+            calls = [json.loads(line) for line in (state / 'calls.jsonl').read_text(encoding='utf-8').splitlines()]
+            assert calls[0]['argv'] == ['acp', '--stdio', '--app-data-dir', CHILD_APP_DATA_DIR]
+            assert [entry['argv'] for entry in calls[1:]] == [['acp', '--stdio']] * 3
+            for entry in calls:
+                assert not [name for name in entry['env_names'] if name.upper().startswith('ANTIGRAVITY_')]
+
+            # Each fallback session/load archived best-effort via local ConversationService.
+            updates = [c for c in http_calls if c['url'].endswith('/UpdateConversation')]
+            assert len(updates) == 3
+            assert all(c['body'] == {'conversationId': session_id, 'annotations': {'archived': True}} for c in updates)
+            assert all(c['token'] == 'csrf-legacy-token' for c in updates)
+
+            # Retire cleans antigravity-cli completely while preserving the Session v5 archive.
+            retired = made('retire', agent=agent)
+            assert retired['result']['retired'] is True
+            assert not (default_store / 'brain' / session_id).exists()
+            assert not (default_store / 'conversations' / f'{session_id}.pb').exists()
+            assert not child_store.exists()
+            deletes = [c for c in http_calls if c['url'].endswith('/DeleteConversation')]
+            assert [c['body'] for c in deletes] == [{'conversationId': session_id}]
+
+            read = made('session_read', agent=agent, content='text', start=0)['result']
+            texts = [item.get('text', '') for item in read['events']]
+            assert any('resumed after upgrade' in text for text in texts)
+            assert any('resumed from pb only' in text for text in texts)
+            assert any('resumed from brain only' in text for text in texts)
+        finally:
+            made.stop()
 
 
 def test_antigravity_cleanup_dual_store_and_default_delete_conversation(

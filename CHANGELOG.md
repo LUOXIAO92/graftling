@@ -13,6 +13,27 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## 0.14.6 (compatible)
+
+### Fixed
+
+- Antigravity (`agy acp`) pre-0.14.5 standby Session `session/load` upgrade compatibility:
+  - When caller arguments do not explicitly pass `--app-data-dir` / `--app_data_dir`,
+    new child Sessions (`expected_session is None`) continue injecting
+    `--app-data-dir graftling-children`, while resuming an existing child Session
+    (`session/load`) checks native per-session storage (`conversations/<id>.pb` or
+    `brain/<id>`, respecting `--gemini-dir` / `--gemini_dir` and guarding against unsafe
+    session IDs) under `graftling-children` versus `antigravity-cli`.
+  - If the Session exists in `graftling-children` (or in neither location), resumption
+    keeps using `--app-data-dir graftling-children`. If it is absent from
+    `graftling-children` and present in `antigravity-cli` (a standby child Session
+    created prior to 0.14.5), graftling falls back to `antigravity-cli` (omitting
+    `--app-data-dir graftling-children`) and invokes best-effort
+    `ConversationService/UpdateConversation` archiving after `session/load` when an
+    endpoint is present, while retirement cleanup via `cleanup_native_session` continues
+    cleaning `antigravity-cli` and keeping Session v5 archives intact. Verified with unit
+    and stand-in tests.
+
 ## 0.14.5 (compatible)
 
 ### Added
