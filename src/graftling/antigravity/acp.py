@@ -21,7 +21,9 @@ import sys
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
+import urllib.error
+import urllib.request
 import uuid
 
 from graftling.child_env import child_environment, consumer_environment
@@ -34,13 +36,120 @@ PROVIDER = 'antigravity'
 MCP_SERVER = 'graftling'
 PROTOCOL_VERSION = 1
 PERMISSION_METHOD = 'session/request_permission'
+DEFAULT_APP_DATA_DIR = 'antigravity-cli'
+DEFAULT_GEMINI_DIR = '.gemini'
+# Isolated relative --app-data-dir under ~/.gemini for managed child sessions:
+# keeps agy's login intact without touching credentials while hiding children from App Inbox.
+CHILD_APP_DATA_DIR = 'graftling-children'
 # How long one control request (initialize, session/new, a model switch) may take.
 RPC_SECONDS = 120.0
 # After session/cancel, how long agy has to end the turn before its process tree is stopped.
 CANCEL_SECONDS = 30.0
 # How long closing waits for agy to exit after its input closed, per stop step.
 EXIT_SECONDS = 5.0
+# How long a best-effort local ConversationService HTTP call may take.
+CONVERSATION_SERVICE_TIMEOUT = 5.0
 METHOD_NOT_FOUND = -32601
+
+
+def _flag_value(arguments: Sequence[str], names: tuple[str, ...]) -> str | None:
+    """Return the last value passed for any flag in ``names`` (``--flag val`` or ``--flag=val``)."""
+    found: str | None = None
+    iterator = iter(arguments)
+    for part in iterator:
+        if part in names:
+            value = next(iterator, None)
+            if isinstance(value, str) and value:
+                found = value
+        else:
+            for name in names:
+                prefix = name + '='
+                if part.startswith(prefix) and len(part) > len(prefix):
+                    found = part[len(prefix):]
+    return found
+
+
+def app_data_path(app_data_dir: str, gemini_dir: str | None = None) -> Path:
+    """Return the on-disk Antigravity app-data directory ``~/.gemini/<app_data_dir>``."""
+    base = Path(gemini_dir) if gemini_dir else Path(DEFAULT_GEMINI_DIR)
+    if not base.is_absolute():
+        base = Path.home() / base
+    return base / app_data_dir
+
+
+def _conversation_endpoint(
+    conversation_service: Callable[[], tuple[str, str] | None] | None = None,
+) -> tuple[str, str] | None:
+    """Return ``(ls_address, csrf_token)`` from ``conversation_service`` or host env, else ``None``."""
+    endpoint = conversation_service() if callable(conversation_service) else None
+    if endpoint is not None:
+        return endpoint
+    address = os.environ.get('ANTIGRAVITY_LS_ADDRESS')
+    token = os.environ.get('ANTIGRAVITY_CSRF_TOKEN')
+    return (address, token) if address and token else None
+
+
+def _conversation_service_post(
+    method: str,
+    payload: Mapping[str, Any],
+    *,
+    address: str,
+    csrf_token: str,
+    timeout: float = CONVERSATION_SERVICE_TIMEOUT,
+) -> bool:
+    """Call one local Antigravity ``ConversationService`` Connect endpoint, best-effort."""
+    url = f'http://{address}/product.v1.ConversationService/{method}'
+    data = json.dumps(dict(payload)).encode('utf-8')
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method='POST',
+        headers={
+            'Content-Type': 'application/json',
+            'Connect-Protocol-Version': '1',
+            'x-antigravity-csrf-token': csrf_token,
+        },
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            return 200 <= getattr(response, 'status', 200) < 300
+    except (OSError, ValueError, urllib.error.URLError):
+        return False
+
+
+def archive_conversation(
+    session_id: str,
+    *,
+    address: str,
+    csrf_token: str,
+    timeout: float = CONVERSATION_SERVICE_TIMEOUT,
+) -> bool:
+    """Hide ``session_id`` from Antigravity's default conversation list (``annotations.archived = true``)."""
+    return _conversation_service_post(
+        'UpdateConversation',
+        {'conversationId': session_id, 'annotations': {'archived': True}},
+        address=address,
+        csrf_token=csrf_token,
+        timeout=timeout,
+    )
+
+
+def delete_conversation(
+    session_id: str,
+    *,
+    address: str,
+    csrf_token: str,
+    timeout: float = CONVERSATION_SERVICE_TIMEOUT,
+) -> bool:
+    """Delete ``session_id`` through Antigravity's local ``ConversationService``, best-effort."""
+    return _conversation_service_post(
+        'DeleteConversation',
+        {'conversationId': session_id},
+        address=address,
+        csrf_token=csrf_token,
+        timeout=timeout,
+    )
 
 
 def agy_executable(configured: str | None = None) -> str | None:
@@ -281,21 +390,52 @@ def list_models(executable: str, *, arguments: tuple[str, ...] = (), timeout: fl
     """Ask a fresh ``agy acp`` for this login's models: ``initialize`` and ``session/new`` only.
 
     No prompt is sent, so no model quota is used. The query runs in an empty
-    temporary directory with no MCP server. Returns ``{"models": [{"id", "name"}],
-    "current": id}``; raises :class:`RuntimeAdapterError` when agy cannot answer
-    (for example when it is not logged in).
+    temporary directory with no MCP server and an isolated per-call relative
+    ``--app-data-dir`` (unless ``arguments`` already specifies one), removing
+    that temporary app-data directory in ``finally:`` before returning so model
+    discovery never touches ``antigravity-cli`` and leaves zero residue. Returns
+    ``{"models": [{"id", "name"}], "current": id}``; raises
+    :class:`RuntimeAdapterError` when agy cannot answer (for example when it is
+    not logged in).
     """
+    from graftling.native_cleanup import CLEANUP_TIMEOUT, cleanup_native_session
+
+    explicit_dir = _flag_value(arguments, ('--app-data-dir', '--app_data_dir'))
+    gemini_dir = _flag_value(arguments, ('--gemini-dir', '--gemini_dir'))
+    temp_path: Path | None = None
+    if explicit_dir is None:
+        temp_dir = f'graftling-models-{uuid.uuid4().hex[:12]}'
+        launch_args: tuple[str, ...] = ('--app-data-dir', temp_dir, *arguments)
+        temp_path = app_data_path(temp_dir, gemini_dir)
+    else:
+        launch_args = tuple(arguments)
+
+    session_id: str | None = None
     with tempfile.TemporaryDirectory(prefix='graftling-agy-models-') as folder, ExitStack() as resources:
-        process = AcpProcess(agy_argv(executable, arguments), Path(folder),
+        process = AcpProcess(agy_argv(executable, launch_args), Path(folder),
                              child_launch_environment({}, new_marker()), Path(folder) / 'stderr.log')
         process.start(resources)
         try:
             initialize(process)
             result = process.result('session/new', {'cwd': folder, 'mcpServers': []}, timeout)
+            raw_id = result.get('sessionId')
+            if isinstance(raw_id, str) and raw_id:
+                session_id = raw_id
             models, current = offered_models(result)
             return {'models': models, 'current': current}
         finally:
             process.close()
+            if temp_path is not None:
+                shutil.rmtree(temp_path, ignore_errors=True)
+            elif session_id is not None:
+                runtime_home = (None if explicit_dir == DEFAULT_APP_DATA_DIR and gemini_dir is None
+                                else app_data_path(explicit_dir, gemini_dir))
+                try:
+                    cleanup_native_session(RUNTIME, session_id, executable=executable,
+                                           runtime_home=runtime_home,
+                                           timeout=min(timeout, CLEANUP_TIMEOUT))
+                except Exception:  # noqa: BLE001 - best-effort probe cleanup
+                    pass
 
 
 class AntigravityExecution:
@@ -351,6 +491,8 @@ class AntigravityExecution:
         self.agent_call = None
         self.parent_notice: Callable[[dict], None] | None = None
         self.review_record: Callable[[str, str | None, dict], None] | None = None
+        self.conversation_service: Callable[[], tuple[str, str] | None] | None = None
+        self._app_data_dir: str = CHILD_APP_DATA_DIR
         # The host's own tools served beside subagents on this member's channel, by
         # name (graftling.extra_tools.extra_tool_table); none by default.
         self.extra_tools: dict = {}
@@ -648,7 +790,14 @@ class AntigravityExecution:
         with ExitStack() as resources:
             address = resources.enter_context(self.bind_connection())
             cwd = Path(self.request['worktree_path'])
-            argv = agy_argv(self.request['executable'], self.request.get('arguments') or ())
+            arguments = list(self.request.get('arguments') or ())
+            explicit_dir = _flag_value(arguments, ('--app-data-dir', '--app_data_dir'))
+            if explicit_dir is None:
+                arguments = ['--app-data-dir', CHILD_APP_DATA_DIR, *arguments]
+                self._app_data_dir = CHILD_APP_DATA_DIR
+            else:
+                self._app_data_dir = explicit_dir
+            argv = agy_argv(self.request['executable'], arguments)
             self.process = AcpProcess(argv, cwd, child_launch_environment(self.request, self.member_marker),
                                       self.directory / 'stderr.log', marker=self.member_marker,
                                       on_notification=self._notification, on_request=self._request)
@@ -671,6 +820,7 @@ class AntigravityExecution:
                     self.session = result.get('sessionId')
                     if not isinstance(self.session, str) or not self.session:
                         raise RuntimeAdapterError('RUNTIME_SESSION_MISSING', 'agy acp returned no Session.')
+                    self._hide_child_session()
                 self._choose_model(result)
                 self.collector = self.archive_collector()
                 self.created(self.session, pid)
@@ -705,6 +855,20 @@ class AntigravityExecution:
             raise RuntimeAdapterError('RUNTIME_SHUTDOWN_FAILED', 'agy acp did not exit.', terminal_confirmed=False)
         return {'outcome': outcome, 'session_id': self.session, 'execution_id': self.execution_id,
                 'last_agent_message': last}
+
+    def _hide_child_session(self) -> None:
+        """Best-effort archive of a newly created child conversation when running in default ``antigravity-cli``.
+
+        Managed children normally run in isolated ``--app-data-dir graftling-children``
+        and are already absent from default ``ListConversations`` / App Inbox views;
+        when an explicit caller override runs in ``antigravity-cli``, archive it
+        immediately while ``session/load`` continues working across turns.
+        """
+        if not self.session or self._app_data_dir != DEFAULT_APP_DATA_DIR:
+            return
+        endpoint = _conversation_endpoint(self.conversation_service)
+        if endpoint is not None:
+            archive_conversation(self.session, address=endpoint[0], csrf_token=endpoint[1])
 
     def archive_collector(self):
         """The Session v5 collector for this execution, or ``None`` without an archive."""

@@ -353,6 +353,12 @@ class StandaloneCalls(AntigravityCalls, IndependentCalls):
         IndependentCalls.__init__(self, root, cwd, settings, runtimes)
         self.plugin = PLUGIN
         NoticePush(self, agentapi, self.claim, self.settle_pushed, self.requeue_pushed)
+        driver = self.control.drivers.get('antigravity')
+        if driver is not None and hasattr(driver, 'conversation_service'):
+            driver.conversation_service = lambda: (
+                self.push.agentapi.conversation_service()
+                if self.push is not None and self.push.agentapi is not None else None
+            )
 
     def receive(self, event: dict) -> bool | str:
         """Queue the notice as :meth:`IndependentCalls.receive` does, then poke the push."""

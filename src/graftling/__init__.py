@@ -13,7 +13,7 @@ list is internal.
 
 # The only definition of the distribution version; packaging and every
 # runtime report (MCP serverInfo, Codex clientInfo) read it from here.
-__version__ = "0.14.4"
+__version__ = "0.14.5"
 
 from importlib import import_module
 
@@ -77,8 +77,9 @@ __getattr__ = _lazy_names({
     "DECISION_METHOD": ("graftling.approval", "DECISION_METHOD"),
     # Workspaces.
     "within_workspace": ("graftling.control", "within_workspace"),
-    # Native Session files.
+    # Native Session files and cleanup.
     "native_session_files": ("graftling.sessions.archive", "native_session_files"),
+    "cleanup_native_session": ("graftling.native_cleanup", "cleanup_native_session"),
     # Stoppable calls.
     "CallCancelled": ("graftling.calls", "CallCancelled"),
     "on_discard": ("graftling.calls", "on_discard"),
@@ -144,6 +145,7 @@ __all__ = [
     "CONFIG_DEFAULTS", "default_config", "explicit_choices", "read_config", "write_config",
     "discover_models", "read_connections",
     "read_session", "validate_extra_fields", "DECISION_METHOD", "within_workspace", "native_session_files",
+    "cleanup_native_session",
     "CallCancelled", "on_discard", "pause", "run_stoppable", "stop_requested",
     "client_native_context", "connection_operation", "record_lock_owner",
     "verify_native_context", "worker_connection",

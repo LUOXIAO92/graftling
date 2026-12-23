@@ -1570,7 +1570,7 @@ class AgentControl:
             time.sleep(min(WAIT_INTERVAL_SECONDS, max(deadline - time.monotonic(), 0)))
 
     def retire(self, agent: str, caller: Caller) -> Outcome:
-        """Hide a standby Agent from listings; its record and Session stay."""
+        """Hide a standby Agent from listings, clean up its native Session storage, and keep its archive."""
         with self._locked(agent) as record:
             self._require_view(record, caller)
             if record["retired_at"] is not None:
@@ -1580,7 +1580,99 @@ class AgentControl:
                 raise AgentsError("active", "Interrupt the Agent and wait for standby before retiring it.")
             record["retired_at"] = _now()
             record["retired_by"] = _scope(caller)
-            return self._outcome(record, result={"retired": True})
+            outcome = self._outcome(record, result={"retired": True})
+            target = (record["runtime"], list(record["sessions"]), deepcopy(record["settings"]),
+                      self.root / "native" / record["agent"])
+        # Best-effort, idempotent native cleanup runs outside the lock and never fails retire.
+        self._cleanup_retired_sessions(*target)
+        return outcome
+
+    def _cleanup_retired_sessions(
+        self,
+        runtime: str,
+        sessions: list[str],
+        settings: Mapping[str, Any],
+        native_dir: Path,
+    ) -> None:
+        """Best-effort native Runtime session cleanup for a retired Agent; keeps Session v5 archives intact."""
+        from graftling.models import RUNTIMES
+        from graftling.native_cleanup import cleanup_native_session
+
+        if runtime not in RUNTIMES or not sessions:
+            return
+        rollout_path: str | None = None
+        session_record = native_dir / "session.yml"
+        if session_record.is_file():
+            try:
+                import yaml
+
+                parsed = yaml.safe_load(read_published(session_record))
+                if isinstance(parsed, dict) and isinstance(parsed.get("rollout_path"), str):
+                    rollout_path = parsed["rollout_path"]
+            except Exception:  # noqa: BLE001 - best-effort lookup only
+                pass
+
+        adapter_req = settings.get("adapter_request") if isinstance(settings.get("adapter_request"), Mapping) else {}
+        executable: str | None = None
+        runtime_home: str | Path | None = None
+        cwd: str | None = None
+        session_file: str | Path | None = rollout_path
+        conversation_endpoint: tuple[str, str] | None = None
+
+        if runtime == "antigravity":
+            from graftling.antigravity.acp import (
+                DEFAULT_APP_DATA_DIR, _conversation_endpoint, _flag_value, app_data_path,
+            )
+
+            source = adapter_req or settings
+            executable = source.get("executable") if isinstance(source.get("executable"), str) else None
+            arguments = source.get("arguments") if isinstance(source.get("arguments"), (list, tuple)) else ()
+            explicit_dir = _flag_value(arguments, ("--app-data-dir", "--app_data_dir"))
+            gemini_dir = _flag_value(arguments, ("--gemini-dir", "--gemini_dir"))
+            if explicit_dir is not None and (explicit_dir != DEFAULT_APP_DATA_DIR or gemini_dir is not None):
+                runtime_home = app_data_path(explicit_dir, gemini_dir)
+            driver = self.drivers.get("antigravity")
+            conversation_endpoint = _conversation_endpoint(getattr(driver, "conversation_service", None))
+        elif runtime == "codex":
+            arguments = adapter_req.get("arguments")
+            if isinstance(arguments, list) and arguments and isinstance(arguments[0], str):
+                executable = arguments[0]
+            connection = settings.get("connection") if isinstance(settings.get("connection"), Mapping) else {}
+            runtime_home = connection.get("runtime_home") if isinstance(connection.get("runtime_home"), str) else None
+            cwd = adapter_req.get("worktree_path") or settings.get("cwd")
+        elif runtime == "claude":
+            runtime_home = settings.get("runtime_home") if isinstance(settings.get("runtime_home"), str) else None
+        elif runtime == "dsh":
+            runtime_home = settings.get("runtime_home") if isinstance(settings.get("runtime_home"), str) else None
+            native_dsh = (Path(settings["native_directory"]) / "dsh-native"
+                          if isinstance(settings.get("native_directory"), str) else native_dir / "dsh-native")
+            if native_dsh.exists():
+                session_file = native_dsh
+        elif runtime == "pi":
+            source = adapter_req or settings
+            runtime_home = source.get("agent_dir") if isinstance(source.get("agent_dir"), str) else None
+            if session_file is None:
+                default_pi = (Path(source["native_directory"]) / "session.jsonl"
+                              if isinstance(source.get("native_directory"), str)
+                              else native_dir / "trace.pi" / "session.jsonl")
+                if default_pi.exists():
+                    session_file = default_pi
+
+        for session_id in sessions:
+            if not isinstance(session_id, str) or not session_id:
+                continue
+            try:
+                cleanup_native_session(
+                    runtime,
+                    session_id,
+                    executable=executable,
+                    runtime_home=runtime_home,
+                    cwd=cwd if isinstance(cwd, str) else None,
+                    session_file=session_file,
+                    _conversation_endpoint=conversation_endpoint,
+                )
+            except Exception:  # noqa: BLE001 - never fail retirement
+                pass
 
     def session_read(self, arguments: Mapping[str, Any], caller: Caller) -> Outcome:
         """Read or search one archived Session the host's policy lets ``caller`` read.

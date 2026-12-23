@@ -13,6 +13,68 @@ version that identifies everything listed under it.
 
 The numbers in parentheses are the project's Task numbers.
 
+## 0.14.5 (compatible)
+
+### Added
+
+- Public native session cleanup API (`graftling.cleanup_native_session`, `PUBLIC_API.md`
+  1.3): best-effort, idempotent removal of native Runtime child Session storage strictly
+  attributed to an explicit `(runtime, session_id)` across `antigravity`, `codex`,
+  `claude`, `dsh` and `pi`, returning `{"runtime", "session_id", "status", "method",
+  "removed", "error"}`. Never reads, copies or deletes credentials and never deletes or
+  corrupts graftling's normalized Session v5 archives.
+- `AgentControl.retire` now invokes best-effort, idempotent native Runtime session
+  cleanup outside the Agent lock for each recorded native Session of the retired Agent
+  while preserving the Agent's control record and normalized Session v5 archive
+  (`session_read` remains readable after retirement).
+- Codex `CodexAppServer` (`thread/archive`, `thread/unarchive`, `thread/delete`) and
+  managed child `threadSource: "subAgent"` attribution on `thread/start`: managed Codex
+  children classify their threads as `subAgent` without changing `CodexHost` top-level
+  sessions, `resume_session` automatically unarchives an archived thread before retrying
+  `thread/resume`, and retirement / `cleanup_native_session("codex", ...)` deletes (with
+  `thread/archive` and rollout-file fallbacks) native thread state in `CODEX_HOME`.
+  `threadSource: "subAgent"`, `thread/archive`, `thread/unarchive`, `thread/resume`
+  after unarchive and `thread/delete` were verified against a real `codex app-server`
+  (0.171.0) in an isolated temporary `CODEX_HOME`, alongside unit/stand-in tests.
+
+### Fixed
+
+- Antigravity (`agy acp`) universal child isolation, probe ephemerality and retirement
+  cleanup:
+  - Managed `agy acp` children now pass `--app-data-dir graftling-children` by default
+    (respecting any explicit caller `--app-data-dir` / `--app_data_dir` override),
+    isolating child conversations under `~/.gemini/graftling-children` outside
+    `~/.gemini/antigravity-cli` so they stay invisible in Antigravity App / Remote
+    Control / default `ListConversations` views from creation across all hosts while
+    preserving `agy`'s existing login and multi-turn `session/load` with zero credential
+    reads or copies. Verified against a real `agy` CLI (`--app-data-dir` relative name
+    preserves login, keeps `brain/<id>` out of `antigravity-cli` and default
+    `ListConversations`, and resumes via `session/load` in a fresh process). When an
+    explicit override runs in default `antigravity-cli`, newly created child
+    conversations are archived best-effort (`annotations.archived = true`) via local
+    `ConversationService/UpdateConversation` (also verified against a real `agy` host).
+  - `graftling.antigravity.acp.list_models` now passes a per-call unique relative
+    `--app-data-dir graftling-models-<hex>` (unless caller arguments supply one) and
+    removes that entire temporary directory in `finally:` after closing `agy acp`, so
+    model discovery never touches `antigravity-cli` and leaves zero residue even if
+    `session/new` fails before returning a session ID.
+  - `cleanup_native_session("antigravity", ...)` (and `AgentControl.retire`) cleans both
+    `~/.gemini/graftling-children` and, for default-store sessions, invokes local
+    `DeleteConversation` when available plus `agy conversations clean --yes <sessionId>`
+    followed by filesystem removal of remaining per-session targets (`brain/<id>`,
+    `conversations/<id>.pb`, `annotations/<id>.pbtxt`, `implicit/<id>.pb`) because real
+    `agy conversations clean --yes` leaves `brain/<id>` on disk, while keeping
+    `AcpArchive` Session v5 archives intact.
+- Claude Code model discovery (`discover_models`) now passes `--no-session-persistence`,
+  matching the tool probe, and retirement / `cleanup_native_session("claude", ...)`
+  precisely removes only the child's `<session_id>.jsonl` (and `<session_id>/` subdir)
+  under Claude's projects directory without touching unrelated sessions or credentials.
+- DSH and Pi retirement cleanup (`cleanup_native_session` / `AgentControl.retire`) now
+  safely remove child native session files under `DSH_HOME` / `dsh-native` and any
+  external Pi residue under `PI_CODING_AGENT_DIR/sessions` (plus isolated Pi native
+  traces whose JSON header matches `session_id`) while preserving Pi's isolated
+  `--session` launch and every Runtime's Session v5 archive.
+
 ## 0.14.4 (compatible)
 
 ### Fixed

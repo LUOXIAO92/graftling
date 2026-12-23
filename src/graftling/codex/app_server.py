@@ -441,10 +441,16 @@ class CodexAppServer:
                                         terminal_confirmed=False))
 
     async def create_session(
-        self, context: RuntimeContext, *, approval_policy: str | dict[str, Any] | None = None,
+        self,
+        context: RuntimeContext,
+        *,
+        approval_policy: str | dict[str, Any] | None = None,
+        thread_source: str | None = None,
     ) -> CodexSession:
         """Create a native conversation with the resolved Session configuration."""
-        return await self._session('thread/start', context, approval_policy=approval_policy)
+        return await self._session(
+            'thread/start', context, approval_policy=approval_policy, thread_source=thread_source,
+        )
 
     async def resume_session(
         self,
@@ -463,9 +469,31 @@ class CodexAppServer:
             )
         self._resuming.add(thread_id)
         try:
-            return await self._session('thread/resume', context, thread_id, approval_policy=approval_policy)
+            try:
+                return await self._session('thread/resume', context, thread_id, approval_policy=approval_policy)
+            except CodexRPCError as error:
+                message = str((error.native_error or {}).get('message') or '')
+                if 'is archived' not in message.lower():
+                    raise
+                await self.unarchive_session(thread_id)
+                return await self._session('thread/resume', context, thread_id, approval_policy=approval_policy)
         finally:
             self._resuming.discard(thread_id)
+
+    async def archive_session(self, thread_id: str) -> None:
+        """Archive ``thread_id`` in Codex so it leaves the default interactive thread list."""
+        self._require_connection()
+        await self._call('thread/archive', {'threadId': _native_id(thread_id)})
+
+    async def unarchive_session(self, thread_id: str) -> None:
+        """Unarchive ``thread_id`` in Codex before resuming it."""
+        self._require_connection()
+        await self._call('thread/unarchive', {'threadId': _native_id(thread_id)})
+
+    async def delete_session(self, thread_id: str) -> None:
+        """Delete ``thread_id`` and its native rollout/index entries in Codex."""
+        self._require_connection()
+        await self._call('thread/delete', {'threadId': _native_id(thread_id)})
 
     async def _session(
         self,
@@ -474,6 +502,7 @@ class CodexAppServer:
         thread_id: str | None = None,
         *,
         approval_policy: str | dict[str, Any] | None = None,
+        thread_source: str | None = None,
     ) -> CodexSession:
         """Project a resolved Context without mutating service environment."""
         self._require_connection()
@@ -492,6 +521,8 @@ class CodexAppServer:
             params.pop('dynamicTools', None)
             params['threadId'] = thread_id
             params['excludeTurns'] = True
+        elif thread_source is not None:
+            params['threadSource'] = thread_source
         response = await self._call(method, params, wait_for_session=True)
         try:
             thread = response['thread']

@@ -577,8 +577,8 @@ def _claude(connection: Mapping[str, Any], cwd: Path) -> dict:
     from graftling.runtime import credential_environment
 
     command = [_executable('claude'), '--print', '--verbose', '--input-format', 'stream-json',
-               '--output-format', 'stream-json', '--restricted', '--tools', '',
-               '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}']
+               '--output-format', 'stream-json', '--restricted', '--no-session-persistence',
+               '--tools', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}']
     query   = {'type': 'control_request', 'request_id': 'catalog',
                'request': {'subtype': 'initialize'}}
 

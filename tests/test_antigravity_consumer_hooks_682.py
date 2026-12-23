@@ -126,8 +126,8 @@ def test_role_settings_reach_agys_argv_and_session_mode(tmp_path: Path, agy: dic
         assert made.ended(plain)['outcome'] == 'completed'
         calls = [json.loads(line)['argv'] for line in (agy['state'] / 'calls.jsonl').read_text().splitlines()]
         launches = [argv for argv in calls if argv[:2] == ['acp', '--stdio']]
-        assert launches == [['acp', '--stdio', '--add-dir', str(own)],
-                            ['acp', '--stdio', '--sandbox', '--add-dir', str(shared)]]
+        assert launches == [['acp', '--stdio', '--app-data-dir', 'graftling-children', '--add-dir', str(own)],
+                            ['acp', '--stdio', '--app-data-dir', 'graftling-children', '--sandbox', '--add-dir', str(shared)]]
         assert [row['params']['modeId'] for row in requests_of(agy['state'], 'session/set_mode')] == ['plan']
     finally:
         made.stop()

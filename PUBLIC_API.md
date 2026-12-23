@@ -441,7 +441,12 @@ on a repeat); `status` and `wait` on a retired Agent still return its
 document, with `retired_at` and without `retired`. A retired Agent is left
 out of `status` without `agent` (a visible child of it is listed under its
 nearest visible ancestor) and out of the names a `not-found` message
-suggests; its record and Session are kept. `send`, `resume`, `interrupt`,
+suggests; its control record and normalized Session v5 archive are kept
+(`session_read` remains readable after retirement), while since 0.14.5
+`AgentControl.retire` runs best-effort, idempotent native Runtime session
+cleanup (`cleanup_native_session`, 1.3) outside the Agent lock for each
+recorded native Session without failing retirement when the native file or
+Runtime CLI is absent. `send`, `resume`, `interrupt`,
 `requests` and `reply` on it fail with `retired`. The one exception is
 `interrupt` on a retired Agent with an unconfirmed end: as for any standby
 Agent, it confirms that end (`confirm_ended`, 1.3).
@@ -612,7 +617,22 @@ Parts for building a host or a consumer on agents (since 0.2.2), also in
 - `DECISION_METHOD`, the request method of `ask_parent` (section 4), and
   `within_workspace`, the check on `create`'s `workspace` (section 2);
 - `native_session_files(root)`, the native Session files recorded under a data
-  root (1.5);
+  root (1.5), and (since 0.14.5) `cleanup_native_session(runtime, session_id, *,
+  executable=None, runtime_home=None, cwd=None, session_file=None, timeout=30.0)`:
+  best-effort, idempotent cleanup of native Runtime storage strictly attributed
+  to `(runtime, session_id)` across `antigravity`, `codex`, `claude`, `dsh` and
+  `pi`. For `antigravity` with `runtime_home=None`, cleans both the isolated
+  managed child store (`~/.gemini/graftling-children`) and, when needed for
+  default-store sessions, `~/.gemini/antigravity-cli` (calling local
+  `ConversationService/DeleteConversation` when available, `agy conversations
+  clean --yes <session_id>`, and removing remaining per-session files including
+  `brain/<session_id>`); with an explicit `runtime_home`, cleans strictly inside
+  `runtime_home`. Raises `ValueError` for an unsupported `runtime` or an
+  empty/unsafe `session_id`; otherwise never raises for missing binaries,
+  already-absent files or native CLI/RPC errors and returns `{"runtime",
+  "session_id", "status": "cleaned"|"already_absent"|"error", "method",
+  "removed": [...], "error"}`. Never reads, copies or removes user credentials,
+  and never deletes or modifies graftling's normalized Session v5 archives;
 - Runtime executions: `RuntimeAdapterError`, the protocols `RuntimeContext` and
   `RuntimeTurn`, `RuntimeExecutionResult`, `SessionStarted`,
   `credential_environment`, `child_environment`, `is_credential_name`, `CODEX_SHELL_EXCLUDE`
@@ -1537,7 +1557,19 @@ never passes it, so a `create` still cannot choose them.
 own tools, and any other client method agy calls is answered `-32601`), then `session/new`
 with `cwd` and `mcpServers`, or for a later execution of the same Agent (`send` in standby,
 `resume`) `session/load` of the retained Session, which needs `agentCapabilities.loadSession`
-(else `RUNTIME_SESSION_NOT_RESUMABLE`). Updates agy replays for `session/load` are not
+(else `RUNTIME_SESSION_NOT_RESUMABLE`). Since 0.14.5, managed children pass
+`--app-data-dir graftling-children` by default (unless caller arguments explicitly pass
+`--app-data-dir` / `--app_data_dir`), keeping child sessions under
+`~/.gemini/graftling-children` isolated from `~/.gemini/antigravity-cli` and hidden from
+default `ListConversations` / App Inbox views across all hosts while preserving `agy`'s
+existing login and multi-turn `session/load` without reading or copying any credentials
+(verified on a real `agy` host). When an explicit override runs in `antigravity-cli`,
+newly created conversations are archived best-effort (`annotations.archived = true`) via
+Antigravity's local `ConversationService/UpdateConversation` when the host holds
+`ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CSRF_TOKEN` (never forwarding `ANTIGRAVITY_*` to
+the child process). On retirement, `AgentControl.retire` cleans native storage via
+`cleanup_native_session` while keeping the normalized Session v5 `AcpArchive` intact.
+Updates agy replays for `session/load` are not
 collected again. Each turn is one `session/prompt`; `send` while a turn runs queues the
 message as the next `session/prompt` of the same Session, as ACP has no input into a running
 turn. `interrupt` sends `session/cancel`, answers every pending permission `cancelled` and
@@ -1589,7 +1621,11 @@ sees it and does not act as a host there (1.8).
 **Models.** `models` and `create`'s model check ask a fresh `agy acp --stdio` of the host's
 `executable` (`initialize` and `session/new` in an empty temporary directory, no prompt) for
 the models of this login (`models.availableModels`); provider `antigravity`,
-`supported_efforts` `null`. A `create` `model` (or the host's default `model`) is switched to
+`supported_efforts` `null`. Since 0.14.5, `list_models` passes a per-call unique relative
+`--app-data-dir graftling-models-<hex>` (unless caller arguments specify `--app-data-dir`)
+and removes that entire temporary `~/.gemini/graftling-models-<hex>` directory in `finally:`
+after closing `agy acp`, so model discovery never touches `antigravity-cli` and leaves zero
+residue even if `session/new` fails before returning a session ID. A `create` `model` (or the host's default `model`) is switched to
 with `session/set_model`; a model agy does not offer fails the run with `RUNTIME_MODEL_UNAVAILABLE`, never another model. Without one the
 child runs agy's current model, which `status` shows as `resolved_model`. agy's model ids end
 with their thinking level (`-low`, `-medium`, `-high`, `-xhigh`). `reasoning_effort` sets agy's

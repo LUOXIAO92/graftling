@@ -132,6 +132,7 @@ if sys.argv[1:] == ['exec', '--help']:
 
 initialized = False
 sessions = {}
+archived = set()
 parent_reads = {}
 active = {}
 requests = {}
@@ -197,6 +198,14 @@ for line in incoming():
             emit({'id': message['id'], 'error': {'code': -32000, 'message': 'Session loading failed'}})
             continue
         thread_id = params.get('threadId', f'thread-{len(sessions) + 1}')
+        if method == 'thread/resume' and (
+            thread_id in archived or os.environ.get('PEER_ARCHIVED_THREAD') == thread_id
+        ):
+            emit({'id': message['id'], 'error': {
+                'code': -32600,
+                'message': f'session {thread_id} is archived. Run `codex unarchive {thread_id}` to unarchive it first.',
+            }})
+            continue
         sessions[thread_id] = params
         rollout = native_rollout(thread_id)
         if method == 'thread/resume' and rollout and os.environ.get('PEER_RESUME_SETTINGS'):
@@ -529,6 +538,33 @@ for line in incoming():
         complete(params['threadId'], params['expectedTurnId'], params['input'][0]['text'])
     elif method == 'thread/approveGuardianDeniedAction':
         assert params['threadId'] in sessions and params['event']['status'] == 'denied'
+        result = {}
+    elif method == 'thread/archive':
+        thread_id = params['threadId']
+        archived.add(thread_id)
+        result = {}
+    elif method == 'thread/unarchive':
+        thread_id = params['threadId']
+        archived.discard(thread_id)
+        if os.environ.get('PEER_ARCHIVED_THREAD') == thread_id:
+            os.environ.pop('PEER_ARCHIVED_THREAD', None)
+        result = {'thread': {'id': thread_id}}
+    elif method == 'thread/delete':
+        thread_id = params['threadId']
+        if os.environ.get('PEER_REJECT_DELETE'):
+            emit({'id': message['id'], 'error': {'code': -32601, 'message': 'Method not found'}})
+            continue
+        archived.discard(thread_id)
+        sessions.pop(thread_id, None)
+        rollout = native_rollout(thread_id)
+        if rollout is not None:
+            rollout.unlink(missing_ok=True)
+        home = Path(os.environ.get('CODEX_HOME', ''))
+        if home.is_dir():
+            for folder in (home / 'sessions', home / 'archived_sessions'):
+                if folder.is_dir():
+                    for candidate in folder.rglob(f'*{thread_id}.jsonl'):
+                        candidate.unlink(missing_ok=True)
         result = {}
     elif method == 'turn/interrupt':
         assert params['turnId'] == active[params['threadId']]

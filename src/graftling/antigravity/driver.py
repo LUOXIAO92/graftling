@@ -111,6 +111,7 @@ class AntigravityDriver:
         self.request = deepcopy(dict(request))
         self.execution = execution
         self.extra_tools = extra_tools
+        self.conversation_service: Callable[[], tuple[str, str] | None] | None = None
         self.turns: dict[str, AntigravityExecution] = {}
         self.lock = threading.Lock()
 
@@ -191,6 +192,7 @@ class AntigravityDriver:
         turn.extra_fields = run.extra_fields
         turn.agent_call = run.call
         turn.parent_notice = run.events.request
+        turn.conversation_service = self.conversation_service
         if self.extra_tools is not None:
             turn.extra_tools = extra_tool_table(self.extra_tools(run))
         own_record = turn.record_process

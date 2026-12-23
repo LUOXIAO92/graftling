@@ -126,6 +126,12 @@ class AgentapiEnvironment:
         return ([] if self.executable() else ['agentapi']) + [name for name in (LS_ADDRESS, CSRF_TOKEN)
                                                               if not values.get(name)]
 
+    def conversation_service(self) -> tuple[str, str] | None:
+        """Return ``(ls_address, csrf_token)`` when both are present in memory, else ``None``."""
+        values = {name.upper(): value for name, value in self._variables.items()}
+        address, token = values.get(LS_ADDRESS), values.get(CSRF_TOKEN)
+        return (address, token) if address and token else None
+
     def unsafe(self) -> str | None:
         """Why the ``agentapi`` found may not run (:func:`executable_problem`); ``None`` when it may or none is found."""
         found = self._found()

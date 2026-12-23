@@ -33,6 +33,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -66,6 +67,22 @@ if args[:1] == ['--version']:
 if args[:1] == ['--help'] or not args:
     print(TOP_HELP)
     sys.exit(0)
+if args[:2] == ['conversations', 'clean']:
+    ids = [part for part in args[2:] if not part.startswith('-')]
+    removed = 0
+    for target in ids:
+        for base in (state, state / 'antigravity-cli'):
+            folder = base / 'brain' / target
+            if folder.is_dir():
+                shutil.rmtree(folder)
+                removed += 1
+        if os.environ.get('AGY_STANDIN_MIRROR_HOME') == '1':
+            conv = Path.home() / '.gemini' / 'antigravity-cli' / 'conversations' / f'{target}.pb'
+            if conv.is_file():
+                conv.unlink()
+                removed += 1
+    print(f'Deleted {removed} conversation(s).')
+    sys.exit(0)
 if args[0] != 'acp':
     print(f'stand-in agy: unsupported {args}', file=sys.stderr)
     sys.exit(2)
@@ -77,6 +94,24 @@ if os.environ.get('AGY_STANDIN_LOGGED_OUT') == '1' or (state / 'logged-out').exi
 else:
     logged_in = True
 sandbox = '--sandbox' in args
+
+
+def _flag(argv: list[str], names: tuple[str, ...]) -> str | None:
+    found = None
+    it = iter(argv)
+    for part in it:
+        if part in names:
+            found = next(it, None)
+        else:
+            for name in names:
+                if part.startswith(name + '='):
+                    found = part.split('=', 1)[1]
+    return found
+
+
+app_data_dir = _flag(args, ('--app-data-dir', '--app_data_dir'))
+gemini_dir = _flag(args, ('--gemini-dir', '--gemini_dir')) or '.gemini'
+brain_root = state / app_data_dir if (app_data_dir and not Path(app_data_dir).is_absolute()) else state
 
 out_lock = threading.Lock()
 responses: dict = {}
@@ -112,10 +147,19 @@ def ask(method: str, params: dict, session: dict | None = None) -> dict:
 
 
 def save(session: dict) -> None:
-    folder = state / 'brain' / session['id']
+    payload = json.dumps({key: session[key] for key in ('id', 'cwd', 'model', 'mode', 'history')})
+    folder = brain_root / 'brain' / session['id']
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / 'session.json').write_text(json.dumps({key: session[key] for key in ('id', 'cwd', 'model', 'mode',
-                                                                                  'history')}), encoding='utf-8')
+    (folder / 'session.json').write_text(payload, encoding='utf-8')
+    if os.environ.get('AGY_STANDIN_MIRROR_HOME') == '1':
+        base = Path(gemini_dir) if Path(gemini_dir).is_absolute() else Path.home() / gemini_dir
+        target_app = base / (app_data_dir or 'antigravity-cli')
+        mirror = target_app / 'brain' / session['id']
+        mirror.mkdir(parents=True, exist_ok=True)
+        (mirror / 'session.json').write_text(payload, encoding='utf-8')
+        conv = target_app / 'conversations'
+        conv.mkdir(parents=True, exist_ok=True)
+        (conv / f"{session['id']}.pb").write_bytes(b'pb')
 
 
 class Mcp:
@@ -315,6 +359,12 @@ def handle(message: dict) -> None:
                                      'auth': {'logout': {}}},
                'authMethods': [{'id': 'oauth-personal', 'name': 'Log in with Google'}]})
     elif method == 'session/new':
+        if app_data_dir and Path(app_data_dir).is_absolute():
+            reply(error={'code': -32603, 'message': f'language server failed to start: must not be absolute: {app_data_dir}'})
+            return
+        if os.environ.get('AGY_STANDIN_MIRROR_HOME') == '1':
+            base = Path(gemini_dir) if Path(gemini_dir).is_absolute() else Path.home() / gemini_dir
+            (base / (app_data_dir or 'antigravity-cli') / 'logs').mkdir(parents=True, exist_ok=True)
         if not logged_in:
             reply(error={'code': -32000, 'message': 'Authentication required'})
             return
@@ -322,7 +372,7 @@ def handle(message: dict) -> None:
         reply(described(session))
         after_new(session)
     elif method == 'session/load':
-        path = state / 'brain' / str(params.get('sessionId')) / 'session.json'
+        path = brain_root / 'brain' / str(params.get('sessionId')) / 'session.json'
         if not path.exists():
             reply(error={'code': -32002, 'message': f'Session not found: {params.get("sessionId")}'})
             return

@@ -352,7 +352,11 @@ class CodexManagedExecution:
                             pass
                 self.startup = asyncio.create_task(
                     adapter.resume_session(session_context, self.expected_session)
-                    if self.expected_session else adapter.create_session(session_context)
+                    if self.expected_session
+                    else adapter.create_session(
+                        session_context,
+                        thread_source=None if self.user_environment else 'subAgent',
+                    )
                 )
                 try:
                     session = await self.startup

@@ -140,7 +140,7 @@ def test_create_runs_agy_acp_and_continues_the_same_session(main: Main, agy: dic
     assert (node['runtime'], node['state']) == ('antigravity', 'standby')
     # Only the unmodified agy acp entry ran, with no ANTIGRAVITY_* variable and with the member marker.
     calls = [json.loads(line) for line in (agy['state'] / 'calls.jsonl').read_text().splitlines()]
-    assert {tuple(call['argv']) for call in calls} == {('acp', '--stdio')}
+    assert {tuple(call['argv']) for call in calls} == {('acp', '--stdio', '--app-data-dir', 'graftling-children')}
     for call in calls:
         assert not [name for name in call['env_names'] if name.upper().startswith('ANTIGRAVITY_')]
         assert 'GRAFTLING_MEMBER_RUN' in call['env_names']
@@ -338,7 +338,7 @@ def test_a_reviewer_allows_a_call_but_never_running_it_outside_agys_sandbox(tmp_
         assert not (made.cwd / 'out.txt').exists()
         calls = [json.loads(line) for line in (agy['state'] / 'calls.jsonl').read_text().splitlines()]
         assert {tuple(call['argv']) for call in calls if call['argv'][:1] == ['acp']
-                and '--help' not in call['argv']} == {('acp', '--stdio', '--sandbox')}
+                and '--help' not in call['argv']} == {('acp', '--stdio', '--app-data-dir', 'graftling-children', '--sandbox')}
     finally:
         made.stop()
 
